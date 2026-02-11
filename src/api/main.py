@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from src.api.routes import upload
+from src.api.routes import upload, tasks
 
 app = FastAPI(
     title="FinAgentX API",
@@ -8,6 +8,7 @@ app = FastAPI(
 )
 
 app.include_router(upload.router, prefix="/api/v1", tags=["upload"])
+app.include_router(tasks.router, prefix="/api/v1", tags=["tasks"])
 
 
 @app.get("/health")

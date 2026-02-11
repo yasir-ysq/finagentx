@@ -4,6 +4,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from src.workers.tasks import process_file_for_embedding
+
 router = APIRouter()
 
 UPLOAD_DIR = Path("data/uploads")
@@ -37,9 +39,12 @@ async def upload_file(file: UploadFile = File(...)):
     finally:
         file.file.close()
     
+    task = process_file_for_embedding.delay(str(file_path), file.filename)
+    
     return {
         "filename": file.filename,
         "size": os.path.getsize(file_path),
         "path": str(file_path),
-        "message": "File uploaded successfully"
+        "task_id": task.id,
+        "message": "File uploaded successfully and queued for processing"
     }
