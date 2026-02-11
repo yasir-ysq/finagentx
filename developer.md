@@ -132,7 +132,11 @@ finagentx/
 │   ├── api/              # FastAPI application
 │   │   ├── main.py       # FastAPI app entry point
 │   │   └── routes/       # API route handlers
-│   │       └── upload.py # File upload endpoint
+│   │       ├── upload.py # File upload endpoint
+│   │       └── tasks.py  # Task status endpoint
+│   ├── workers/          # Celery background workers
+│   │   ├── celery_app.py # Celery app configuration
+│   │   └── tasks.py      # Celery task definitions
 │   ├── embeddings/       # Embedding utilities
 │   ├── llm/              # LLM configurations
 │   ├── memory/           # Memory/state management
@@ -184,6 +188,7 @@ Once the server is running, interactive API documentation is available at:
 |--------|----------|-------------|
 | `GET` | `/health` | Health check endpoint |
 | `POST` | `/api/v1/upload` | Upload a file (PDF, TXT, CSV, XLSX, XLS) |
+| `GET` | `/api/v1/tasks/{task_id}` | Check status of a background task |
 
 ### Example: Upload a File
 
@@ -193,7 +198,106 @@ curl -X POST "http://localhost:8000/api/v1/upload" \
   -F "file=@/path/to/your/file.pdf"
 ```
 
-Uploaded files are stored in `data/uploads/`.
+Uploaded files are stored in `data/uploads/`. The upload endpoint returns a `task_id` that can be used to track the embedding processing status.
+
+---
+
+## 🔄 Background Workers (Celery)
+
+The project uses **Celery** with **Redis** as a message broker for processing uploaded files asynchronously. When a file is uploaded, it is queued for embedding generation and added to the FAISS vector index.
+
+### Prerequisites
+
+- **Redis** must be running locally (default: `localhost:6379`)
+  ```bash
+  # macOS - Install
+  brew install redis
+  
+  # Start Redis (as a background service)
+  brew services start redis
+  
+  # Stop Redis (background service)
+  brew services stop redis
+  
+  # Or run directly in foreground (Ctrl+C to stop)
+  redis-server
+  ```
+
+- Set `REDIS_URL` environment variable if using a different Redis instance:
+  ```bash
+  export REDIS_URL=redis://your-redis-host:6379/0
+  ```
+
+### Starting the Celery Worker
+
+Run the worker in a separate terminal:
+
+```bash
+uv run celery -A src.workers.celery_app worker --loglevel=info
+```
+
+### Running the Full Stack
+
+You need three processes running:
+
+1. **Redis** (message broker)
+2. **Celery worker** (background task processor)
+3. **FastAPI server** (API)
+
+```bash
+# Terminal 1: Redis
+redis-server
+
+# Terminal 2: Celery worker
+uv run celery -A src.workers.celery_app worker --loglevel=info
+
+# Terminal 3: FastAPI
+uv run uvicorn src.api.main:app --reload
+```
+
+### Monitoring with Flower
+
+Flower provides a real-time web UI for monitoring Celery tasks and workers:
+
+```bash
+uv run celery -A src.workers.celery_app flower
+```
+
+Open http://localhost:5555 to view:
+- Active/completed/failed tasks
+- Worker status and statistics
+- Task execution times and history
+- Real-time task progress
+
+### Celery Task Features
+
+- **Automatic retries**: Tasks retry up to 3 times with 60s delay on failure
+- **Task tracking**: Use `/api/v1/tasks/{task_id}` to check task status
+- **Result backend**: Task results are stored in Redis
+- **Monitoring**: Use Flower web UI at http://localhost:5555
+
+### Example: Upload and Track Processing
+
+```bash
+# Upload a file
+curl -X POST "http://localhost:8000/api/v1/upload" \
+  -F "file=@document.pdf"
+# Response: {"filename": "document.pdf", "task_id": "abc123-...", ...}
+
+# Check task status
+curl "http://localhost:8000/api/v1/tasks/abc123-..."
+# Response: {"task_id": "abc123-...", "status": "SUCCESS", "result": {...}}
+```
+
+### Task Statuses
+
+| Status | Description |
+|--------|-------------|
+| `PENDING` | Task is waiting to be processed |
+| `STARTED` | Task has started processing |
+| `SUCCESS` | Task completed successfully |
+| `FAILURE` | Task failed (check `error` field) |
+| `RETRY` | Task is being retried |
 
 ---
 
