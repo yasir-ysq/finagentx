@@ -129,18 +129,71 @@ finagentx/
 │   │   ├── budget_analyzer.py
 │   │   ├── investment_tracker.py
 │   │   └── spending_reporter.py
+│   ├── api/              # FastAPI application
+│   │   ├── main.py       # FastAPI app entry point
+│   │   └── routes/       # API route handlers
+│   │       └── upload.py # File upload endpoint
 │   ├── embeddings/       # Embedding utilities
 │   ├── llm/              # LLM configurations
 │   ├── memory/           # Memory/state management
 │   └── utils.py          # Shared utilities
 ├── tests/                # Test files
 ├── notebooks/            # Jupyter notebooks for experimentation
-├── data/                 # Data files
+├── data/                 # Data files (including uploads)
 ├── config.py             # Configuration settings
 ├── main.py               # Application entry point
 ├── pyproject.toml        # Project metadata and dependencies
 └── .env                  # Environment variables (not committed)
 ```
+
+---
+
+## 🌐 API Server (FastAPI)
+
+The project exposes a REST API built with **FastAPI** for interacting with the agent programmatically.
+
+### Running the API Server
+
+Start the development server with hot-reload:
+
+```bash
+uv run uvicorn src.api.main:app --reload
+```
+
+The server will start at `http://localhost:8000`.
+
+### Stopping the API Server
+
+Press `Ctrl+C` in the terminal where the server is running. If running as a background process:
+
+```bash
+pkill -f uvicorn
+```
+
+### API Documentation
+
+Once the server is running, interactive API documentation is available at:
+
+- **Swagger UI:** http://localhost:8000/docs
+- **ReDoc:** http://localhost:8000/redoc
+- **Health:** http://localhost:8000/health
+
+### Available Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/health` | Health check endpoint |
+| `POST` | `/api/v1/upload` | Upload a file (PDF, TXT, CSV, XLSX, XLS) |
+
+### Example: Upload a File
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/upload" \
+  -H "Content-Type: multipart/form-data" \
+  -F "file=@/path/to/your/file.pdf"
+```
+
+Uploaded files are stored in `data/uploads/`.
 
 ---
 
