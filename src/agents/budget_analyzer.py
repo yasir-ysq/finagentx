@@ -1,5 +1,5 @@
 # Budget Analyzer Agent
-from src.embeddings.rag_pipeline import run_rag
+from embeddings.rag_pipeline import run_rag
 
 class BillReminder:
     def __init__(self):

@@ -1,5 +1,5 @@
 # Investment Tracker Agent
-from src.embeddings.rag_pipeline import run_rag
+from embeddings.rag_pipeline import run_rag
 
 class InvestmentTracker:
     def __init__(self):

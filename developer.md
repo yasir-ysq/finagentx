@@ -90,7 +90,22 @@ If both commands run without errors, you're ready to start developing!
 
 ## 📦 Dependency Management
 
-This project uses `pyproject.toml` and `uv.lock` for deterministic builds.
+All dependencies are defined in `pyproject.toml` — this is the single source of truth for packages. The `uv.lock` file is auto-generated and contains the full dependency graph with pinned versions for deterministic builds. Do not use `requirements.txt`.
+
+### Adding Packages
+
+Use `uv add` to install packages — this automatically updates `pyproject.toml`, regenerates `uv.lock`, and installs the package:
+
+```bash
+uv add httpx                    # Latest version (adds httpx>=x.x.x)
+uv add "httpx==0.27.0"          # Exact version
+uv add "httpx>=0.25,<0.28"      # Version range
+uv add --dev pytest             # Dev-only dependency
+```
+
+No manual editing or additional steps required — `uv add` handles everything in one command.
+
+### Common Tasks
 
 | Task | Command |
 |------|--------|

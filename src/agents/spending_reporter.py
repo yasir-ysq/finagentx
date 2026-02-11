@@ -1,5 +1,5 @@
 # Spending Reporter Agent
-from src.embeddings.rag_pipeline import run_rag
+from embeddings.rag_pipeline import run_rag
 
 class SpendingReporter:
     def __init__(self):
