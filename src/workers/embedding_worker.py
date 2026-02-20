@@ -103,6 +103,15 @@ def process_file(file_path: str, filename: str) -> None:
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
     split_docs = text_splitter.split_documents([doc])
     
+    # Save to PostgreSQL FIRST to get document_id
+    doc_id = save_document_metadata(file_path, filename, split_docs)
+    
+    # Inject document_id and chunk_index into each chunk's metadata for FAISS
+    # This creates the link between FAISS vectors and PostgreSQL records
+    for idx, chunk_doc in enumerate(split_docs):
+        chunk_doc.metadata["document_id"] = doc_id
+        chunk_doc.metadata["chunk_index"] = idx
+    
     embeddings = OpenAIEmbeddings()
     
     if INDEX_PATH.exists():
@@ -114,7 +123,6 @@ def process_file(file_path: str, filename: str) -> None:
     INDEX_PATH.mkdir(parents=True, exist_ok=True)
     vector_store.save_local(str(INDEX_PATH))
     
-    doc_id = save_document_metadata(file_path, filename, split_docs)
     print(f"Successfully processed {filename} - added {len(split_docs)} chunks to index (doc_id={doc_id})")
 
 

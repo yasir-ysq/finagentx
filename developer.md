@@ -301,7 +301,45 @@ curl "http://localhost:8000/api/v1/tasks/abc123-..."
 
 ---
 
-## 💻 Development Workflow
+## � Data Storage Architecture
+
+The project uses a **dual storage approach** for RAG (Retrieval-Augmented Generation):
+
+### FAISS Vector Database
+- **Purpose**: Stores document embeddings for fast semantic similarity search
+- **Location**: `src/embeddings/faiss_index/`
+- **Use case**: When a user queries the system, FAISS performs vector similarity search to find relevant document chunks
+
+### PostgreSQL Relational Database
+- **Purpose**: Stores document metadata and plain text content
+- **Tables**:
+  - `document_metadata`: Stores file info (filename, path, type, chunk count, timestamps)
+  - `document_chunks`: Stores the actual text content of each chunk with `document_id` and `chunk_index`
+
+### Linking FAISS and PostgreSQL
+Each chunk stored in FAISS includes `document_id` and `chunk_index` in its metadata. This allows retrieval functions to:
+1. Query FAISS for semantically similar vectors
+2. Extract `document_id` and `chunk_index` from the returned metadata
+3. Fetch the corresponding plain text from PostgreSQL's `document_chunks` table
+
+This enables **side-by-side display** of vector search results alongside the original plain text content.
+
+### Retrieval Example
+
+```python
+from src.embeddings.retriever import retrieve_with_source
+
+results = retrieve_with_source("What were my expenses?", k=5)
+for r in results:
+    print(f"Score: {r['score']}")
+    print(f"Vector content: {r['vector_content']}")
+    print(f"DB content: {r['db_content']}")
+    print(f"Metadata: {r['metadata']}")
+```
+
+---
+
+## �💻 Development Workflow
 
 ### Running the Agent
 
