@@ -16,6 +16,9 @@ from langchain_core.documents import Document
 import PyPDF2
 import pandas as pd
 
+from src.db.database import SessionLocal, init_db
+from src.db.models import DocumentMetadata, DocumentChunk
+
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 EMBEDDING_QUEUE = "embedding:queue"
 INDEX_PATH = Path(__file__).resolve().parent.parent / "embeddings" / "faiss_index"
@@ -57,6 +60,35 @@ def extract_text(file_path: str) -> str:
         raise ValueError(f"Unsupported file type: {ext}")
 
 
+def save_document_metadata(file_path: str, filename: str, split_docs: list) -> int:
+    """Save document metadata and chunks to PostgreSQL. Returns the document ID."""
+    db = SessionLocal()
+    try:
+        file_type = Path(file_path).suffix.lower().lstrip(".")
+        doc_metadata = DocumentMetadata(
+            filename=filename,
+            file_path=file_path,
+            file_type=file_type,
+            chunk_count=len(split_docs),
+        )
+        db.add(doc_metadata)
+        db.flush()
+
+        for idx, chunk_doc in enumerate(split_docs):
+            chunk = DocumentChunk(
+                document_id=doc_metadata.id,
+                chunk_index=idx,
+                content=chunk_doc.page_content,
+            )
+            db.add(chunk)
+
+        db.commit()
+        db.refresh(doc_metadata)
+        return doc_metadata.id
+    finally:
+        db.close()
+
+
 def process_file(file_path: str, filename: str) -> None:
     """Process a single file and add it to the FAISS index."""
     print(f"Processing file: {filename}")
@@ -71,6 +103,15 @@ def process_file(file_path: str, filename: str) -> None:
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
     split_docs = text_splitter.split_documents([doc])
     
+    # Save to PostgreSQL FIRST to get document_id
+    doc_id = save_document_metadata(file_path, filename, split_docs)
+    
+    # Inject document_id and chunk_index into each chunk's metadata for FAISS
+    # This creates the link between FAISS vectors and PostgreSQL records
+    for idx, chunk_doc in enumerate(split_docs):
+        chunk_doc.metadata["document_id"] = doc_id
+        chunk_doc.metadata["chunk_index"] = idx
+    
     embeddings = OpenAIEmbeddings()
     
     if INDEX_PATH.exists():
@@ -81,11 +122,13 @@ def process_file(file_path: str, filename: str) -> None:
     
     INDEX_PATH.mkdir(parents=True, exist_ok=True)
     vector_store.save_local(str(INDEX_PATH))
-    print(f"Successfully processed {filename} - added {len(split_docs)} chunks to index")
+    
+    print(f"Successfully processed {filename} - added {len(split_docs)} chunks to index (doc_id={doc_id})")
 
 
 def run_worker():
     """Main worker loop - listens for messages on Redis queue."""
+    init_db()
     client = redis.from_url(REDIS_URL, decode_responses=True)
     print(f"Embedding worker started. Listening on queue: {EMBEDDING_QUEUE}")
     
