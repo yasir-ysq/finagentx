@@ -253,19 +253,17 @@ Tasks currently in use:
 
 ### Prerequisites
 
-- **Redis** must be running locally (default: `localhost:6379`)
+- **Redis server** must be installed and running locally (default: `localhost:6379`)
   ```bash
-  # macOS - Install
+  # macOS (Homebrew)
   brew install redis
-  
-  # Start Redis (as a background service)
   brew services start redis
-  
-  # Stop Redis (background service)
-  brew services stop redis
-  
+
   # Or run directly in foreground (Ctrl+C to stop)
   redis-server
+
+  # Or run via Docker
+  docker run --rm -p 6379:6379 redis:7
   ```
 
 - Set `REDIS_URL` environment variable if using a different Redis instance:
@@ -317,6 +315,12 @@ uv run celery -A src.workers.celery_app worker --loglevel=info
 
 # Terminal 3: FastAPI
 uv run uvicorn src.api.main:app --reload
+```
+
+If you prefer a single command for local development, use:
+
+```bash
+make up
 ```
 
 ### Monitoring with Flower

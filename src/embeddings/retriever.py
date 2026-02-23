@@ -1,5 +1,12 @@
-from langchain.vectorstores import FAISS
-from langchain.embeddings.openai import OpenAIEmbeddings
+try:
+    from langchain_community.vectorstores import FAISS
+except ModuleNotFoundError:  # pragma: no cover
+    from langchain.vectorstores import FAISS
+
+try:
+    from langchain_openai import OpenAIEmbeddings
+except ModuleNotFoundError:  # pragma: no cover
+    from langchain.embeddings.openai import OpenAIEmbeddings
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
