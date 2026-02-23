@@ -37,6 +37,8 @@ uv sync
 ```
 
 > **Note:** This command automatically creates a `.venv` directory in your project root if it doesn't already exist.
+> **Note:** `uv sync` installs from `uv.lock` for deterministic builds. You typically do not need to run `uv lock` manually first.
+> **Tip:** If you want to ensure the lockfile is already up to date (e.g., in CI), use `uv sync --frozen`.
 
 To activate the virtual environment manually (optional, for interactive shell use):
 
@@ -132,7 +134,7 @@ finagentx/
 │   ├── api/              # FastAPI application
 │   │   ├── main.py       # FastAPI app entry point
 │   │   └── routes/       # API route handlers
-│   │       ├── upload.py # File upload endpoint
+│   │       ├── documents.py # Document CRUD endpoints
 │   │       └── tasks.py  # Task status endpoint
 │   ├── workers/          # Celery background workers
 │   │   ├── celery_app.py # Celery app configuration
@@ -187,24 +189,67 @@ Once the server is running, interactive API documentation is available at:
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/health` | Health check endpoint |
-| `POST` | `/api/v1/upload` | Upload a file (PDF, TXT, CSV, XLSX, XLS) |
+| `POST` | `/api/v1/documents` | Create a document by uploading a file (PDF, TXT, CSV, XLSX, XLS) |
+| `PUT` | `/api/v1/documents/{filename}` | Replace an existing indexed document by filename |
+| `DELETE` | `/api/v1/documents/{filename}` | Delete a document by filename (removes from disk, FAISS, and PostgreSQL) |
+| `POST` | `/api/v1/documents/search` | Search documents using FAISS (returns metadata + source from PostgreSQL) |
 | `GET` | `/api/v1/tasks/{task_id}` | Check status of a background task |
 
 ### Example: Upload a File
 
 ```bash
-curl -X POST "http://localhost:8000/api/v1/upload" \
+curl -X POST "http://localhost:8000/api/v1/documents" \
   -H "Content-Type: multipart/form-data" \
   -F "file=@/path/to/your/file.pdf"
 ```
 
 Uploaded files are stored in `data/uploads/`. The upload endpoint returns a `task_id` that can be used to track the embedding processing status.
 
+### Example: Search Documents
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/documents/search" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"credit card payment","top_k":5}'
+```
+
+If the FAISS index has not been created yet, the endpoint returns an empty result set:
+
+```json
+{"query":"credit card payment","top_k":5,"results":[]}
+```
+
 ---
 
 ## 🔄 Background Workers (Celery)
 
-The project uses **Celery** with **Redis** as a message broker for processing uploaded files asynchronously. When a file is uploaded, it is queued for embedding generation and added to the FAISS vector index.
+The project uses **Celery** with **Redis** as a message broker for asynchronous processing. The API enqueues work and a Celery worker consumes and executes tasks.
+
+### End-to-End Async Flow (Upload + Delete)
+
+The flow is the same pattern for both upload and delete:
+
+1. FastAPI endpoint receives a request
+2. The endpoint calls `some_task.delay(...)`
+3. The FastAPI process (Celery client / producer / publisher) publishes a task message to Redis (broker)
+4. A running Celery worker (consumer / worker) consumes the message and executes the task
+5. Task result/status is stored in Redis (result backend) and can be checked via `/api/v1/tasks/{task_id}`
+
+Tasks currently in use:
+
+- `process_file_for_embedding(file_path, filename)`
+  - Extract text
+  - Chunk
+  - Persist metadata/chunks to PostgreSQL
+  - Add vectors to FAISS (with `document_id`/`chunk_index` metadata)
+- `delete_by_filename(filename)`
+  - Remove from PostgreSQL
+  - Remove matching vectors from FAISS
+  - Remove the uploaded file from `data/uploads/`
+- `replace_document(file_path, filename)`
+  - Replace-only semantics (fails if the filename is not already indexed)
+  - Delete existing PostgreSQL + FAISS entries for the filename
+  - Re-process the file and insert updated PostgreSQL + FAISS entries
 
 ### Prerequisites
 
@@ -235,6 +280,25 @@ Run the worker in a separate terminal:
 ```bash
 uv run celery -A src.workers.celery_app worker --loglevel=info
 ```
+
+### Local Development vs Stage/Prod (Managed)
+
+In local development, you typically run the processes manually in separate terminals (Redis, Celery worker, and FastAPI).
+
+In stage/prod, the Celery worker should run as a managed long-running process (it must always be running to process queued tasks). Common approaches:
+
+- **Docker Compose**
+  - Run `api`, `redis`, and a separate `worker` service running the Celery command.
+- **Kubernetes**
+  - Deploy a separate worker Deployment for Celery (scale independently from the API).
+- **systemd / supervisor** on VMs
+  - Configure a service that runs the Celery command and restarts on failure.
+
+Regardless of environment, keep these configuration points consistent:
+
+- `REDIS_URL` must point to the same Redis instance for API + worker.
+- `DATABASE_URL` must point to the same PostgreSQL instance for API + worker.
+- `OPENAI_API_KEY` must be available to the worker (embedding generation and FAISS load).
 
 ### Running the Full Stack
 
@@ -280,7 +344,7 @@ Open http://localhost:5555 to view:
 
 ```bash
 # Upload a file
-curl -X POST "http://localhost:8000/api/v1/upload" \
+curl -X POST "http://localhost:8000/api/v1/documents" \
   -F "file=@document.pdf"
 # Response: {"filename": "document.pdf", "task_id": "abc123-...", ...}
 

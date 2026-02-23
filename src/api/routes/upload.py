@@ -4,6 +4,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from src.db.database import SessionLocal, init_db
+from src.db.models import DocumentMetadata
 from src.workers.tasks import process_file_for_embedding
 
 router = APIRouter()
@@ -14,7 +16,7 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_EXTENSIONS = {".pdf", ".txt", ".csv", ".xlsx", ".xls"}
 
 
-@router.post("/upload")
+@router.post("/")
 async def upload_file(file: UploadFile = File(...)):
     """
     Upload a file to the server.
@@ -30,6 +32,25 @@ async def upload_file(file: UploadFile = File(...)):
         )
     
     file_path = UPLOAD_DIR / file.filename
+
+    if file_path.exists():
+        raise HTTPException(
+            status_code=409,
+            detail=f"File '{file.filename}' already exists. Use PUT /api/v1/documents/{file.filename} to replace an existing indexed file.",
+        )
+
+    init_db()
+    db = SessionLocal()
+    try:
+        indexed = db.query(DocumentMetadata.id).filter(DocumentMetadata.filename == file.filename).first() is not None
+    finally:
+        db.close()
+
+    if indexed:
+        raise HTTPException(
+            status_code=409,
+            detail=f"File '{file.filename}' is already indexed. Use PUT /api/v1/documents/{file.filename} to replace an existing indexed file.",
+        )
     
     try:
         with file_path.open("wb") as buffer:
