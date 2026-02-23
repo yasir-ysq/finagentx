@@ -5,6 +5,15 @@ from sqlalchemy.orm import relationship
 from src.db.database import Base
 
 
+class DocumentStatus:
+    UPLOADED = "uploaded"
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
+    DELETING = "deleting"
+    REPLACING = "replacing"
+
+
 class DocumentMetadata(Base):
     """Stores metadata for documents that have been embedded."""
     __tablename__ = "document_metadata"
@@ -14,7 +23,11 @@ class DocumentMetadata(Base):
     file_path = Column(Text, nullable=False)
     file_type = Column(String(50), nullable=True)
     chunk_count = Column(Integer, nullable=False, default=0)
+    status = Column(String(20), nullable=False, default=DocumentStatus.UPLOADED, index=True)
+    celery_task_id = Column(String(255), nullable=True)
+    last_error = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     chunks = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan")
 

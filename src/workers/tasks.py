@@ -5,8 +5,11 @@ import os
 from pathlib import Path
 
 from celery import shared_task
+from datetime import datetime
+
 from src.db.database import SessionLocal, init_db
-from src.db.models import DocumentChunk, DocumentMetadata
+from src.db.models import DocumentChunk, DocumentMetadata, DocumentStatus
+from src.file_types import ALLOWED_EXTENSIONS, PLAINTEXT_EXTENSIONS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_openai import OpenAIEmbeddings
 from langchain_community.vectorstores import FAISS
@@ -42,30 +45,54 @@ def extract_text(file_path: str) -> str:
     path = Path(file_path)
     ext = path.suffix.lower()
 
+    if ext not in ALLOWED_EXTENSIONS:
+        raise ValueError(f"Unsupported file type: {ext}")
+
     if ext == ".pdf":
         return load_text_from_pdf(file_path)
     elif ext == ".csv":
         return load_text_from_csv(file_path)
     elif ext in {".xlsx", ".xls"}:
         return load_text_from_excel(file_path)
-    elif ext == ".txt":
+    elif ext in PLAINTEXT_EXTENSIONS:
         return path.read_text()
-    else:
-        raise ValueError(f"Unsupported file type: {ext}")
+    raise ValueError(f"Unsupported file type: {ext}")
 
 
-def save_document_metadata(file_path: str, filename: str, split_docs: list[Document]) -> int:
+def update_document_status(filename: str, status: str, last_error: str = None, chunk_count: int = None):
     db = SessionLocal()
     try:
-        file_type = Path(file_path).suffix.lower().lstrip(".")
-        doc_metadata = DocumentMetadata(
-            filename=filename,
-            file_path=file_path,
-            file_type=file_type,
-            chunk_count=len(split_docs),
-        )
-        db.add(doc_metadata)
-        db.flush()
+        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        if doc:
+            doc.status = status
+            doc.last_error = last_error
+            doc.updated_at = datetime.utcnow()
+            if chunk_count is not None:
+                doc.chunk_count = chunk_count
+            db.commit()
+    finally:
+        db.close()
+
+
+def save_document_chunks(file_path: str, filename: str, split_docs: list[Document]) -> int:
+    db = SessionLocal()
+    try:
+        doc_metadata = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        if not doc_metadata:
+            file_type = Path(file_path).suffix.lower().lstrip(".")
+            doc_metadata = DocumentMetadata(
+                filename=filename,
+                file_path=file_path,
+                file_type=file_type,
+                chunk_count=len(split_docs),
+                status=DocumentStatus.PROCESSING,
+            )
+            db.add(doc_metadata)
+            db.flush()
+        else:
+            doc_metadata.chunk_count = len(split_docs)
+            doc_metadata.updated_at = datetime.utcnow()
+            db.flush()
 
         for idx, chunk_doc in enumerate(split_docs):
             chunk = DocumentChunk(
@@ -127,6 +154,21 @@ def delete_documents_from_faiss(filename: str) -> dict:
     return {"faiss": "rebuilt", "vectors_deleted": deleted}
 
 
+def delete_chunks_from_db(filename: str) -> dict:
+    db = SessionLocal()
+    try:
+        metas = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).all()
+        if not metas:
+            return {"db": "no_match", "chunks_deleted": 0}
+
+        doc_ids = [m.id for m in metas]
+        chunks_deleted = db.query(DocumentChunk).filter(DocumentChunk.document_id.in_(doc_ids)).delete(synchronize_session=False)
+        db.commit()
+        return {"db": "chunks_deleted", "chunks_deleted": int(chunks_deleted)}
+    finally:
+        db.close()
+
+
 def delete_documents_from_db(filename: str) -> dict:
     db = SessionLocal()
     try:
@@ -164,7 +206,7 @@ def process_file_for_embedding_impl(file_path: str, filename: str) -> dict:
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
     split_docs = text_splitter.split_documents([doc])
 
-    doc_id = save_document_metadata(file_path, filename, split_docs)
+    doc_id = save_document_chunks(file_path, filename, split_docs)
     for idx, chunk_doc in enumerate(split_docs):
         chunk_doc.metadata["document_id"] = doc_id
         chunk_doc.metadata["chunk_index"] = idx
@@ -202,9 +244,14 @@ def process_file_for_embedding(self, file_path: str, filename: str) -> dict:
     """
     try:
         init_db()
-        return process_file_for_embedding_impl(file_path, filename)
+        update_document_status(filename, DocumentStatus.PROCESSING)
+        result = process_file_for_embedding_impl(file_path, filename)
+        update_document_status(filename, DocumentStatus.READY, chunk_count=result.get("chunks_added", 0))
+        return result
 
     except Exception as exc:
+        if self.request.retries >= self.max_retries:
+            update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
         self.retry(exc=exc)
 
 
@@ -213,9 +260,9 @@ def delete_by_filename(self, filename: str) -> dict:
     try:
         init_db()
 
-        db_result = delete_documents_from_db(filename)
         faiss_result = delete_documents_from_faiss(filename)
         file_result = delete_file_from_disk(filename)
+        db_result = delete_documents_from_db(filename)
 
         return {
             "status": "success",
@@ -225,6 +272,8 @@ def delete_by_filename(self, filename: str) -> dict:
             **file_result,
         }
     except Exception as exc:
+        if self.request.retries >= self.max_retries:
+            update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
         self.retry(exc=exc)
 
 
@@ -232,6 +281,7 @@ def delete_by_filename(self, filename: str) -> dict:
 def replace_document(self, file_path: str, filename: str) -> dict:
     try:
         init_db()
+        update_document_status(filename, DocumentStatus.REPLACING)
 
         db = SessionLocal()
         try:
@@ -244,17 +294,19 @@ def replace_document(self, file_path: str, filename: str) -> dict:
                 f"Cannot replace '{filename}' because it is not indexed. Use POST /api/v1/documents to add it first."
             )
 
-        db_result = delete_documents_from_db(filename)
         faiss_result = delete_documents_from_faiss(filename)
+        delete_chunks_from_db(filename)
         process_result = process_file_for_embedding_impl(file_path, filename)
+        update_document_status(filename, DocumentStatus.READY, chunk_count=process_result.get("chunks_added", 0))
 
         return {
             "status": "success",
             "filename": filename,
             "replace": True,
-            **db_result,
             **faiss_result,
             **process_result,
         }
     except Exception as exc:
+        if self.request.retries >= self.max_retries:
+            update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
         self.retry(exc=exc)
