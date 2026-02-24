@@ -1,14 +1,17 @@
 import os
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from src.db.database import SessionLocal, init_db
-from src.db.models import DocumentMetadata
+from src.db.models import DocumentMetadata, DocumentStatus
 from src.embeddings.retriever import INDEX_PATH as FAISS_INDEX_PATH
 from src.embeddings.retriever import retrieve_with_source
+from src.file_types import ALLOWED_EXTENSIONS
 from src.workers.tasks import delete_by_filename, process_file_for_embedding, replace_document
 
 router = APIRouter()
@@ -16,15 +19,13 @@ router = APIRouter()
 UPLOAD_DIR = Path("data/uploads")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-ALLOWED_EXTENSIONS = {".pdf", ".txt", ".csv", ".xlsx", ".xls"}
-
 
 class SearchRequest(BaseModel):
     query: str
     top_k: int = Field(default=5, ge=1, le=50)
 
 
-@router.post("/")
+@router.post("/", status_code=202)
 async def create_document(file: UploadFile = File(...)):
     file_ext = Path(file.filename).suffix.lower()
 
@@ -63,18 +64,47 @@ async def create_document(file: UploadFile = File(...)):
     finally:
         file.file.close()
 
+    db = SessionLocal()
+    try:
+        doc_meta = DocumentMetadata(
+            filename=file.filename,
+            file_path=str(file_path),
+            file_type=file_ext.lstrip("."),
+            status=DocumentStatus.UPLOADED,
+        )
+        db.add(doc_meta)
+        db.commit()
+    finally:
+        db.close()
+
     task = process_file_for_embedding.delay(str(file_path), file.filename)
 
-    return {
-        "filename": file.filename,
-        "size": os.path.getsize(file_path),
-        "path": str(file_path),
-        "task_id": task.id,
-        "message": "File uploaded successfully and queued for processing",
-    }
+    db = SessionLocal()
+    try:
+        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == file.filename).first()
+        if doc:
+            doc.celery_task_id = task.id
+            doc.status = DocumentStatus.PROCESSING
+            doc.updated_at = datetime.utcnow()
+            db.commit()
+    finally:
+        db.close()
+
+    return JSONResponse(
+        status_code=202,
+        content={
+            "filename": file.filename,
+            "size": os.path.getsize(file_path),
+            "path": str(file_path),
+            "task_id": task.id,
+            "status": DocumentStatus.PROCESSING,
+            "status_url": f"/api/v1/documents/{file.filename}/status",
+            "message": "File accepted and queued for processing",
+        },
+    )
 
 
-@router.put("/{filename}")
+@router.put("/{filename}", status_code=202)
 async def replace_existing_document(filename: str, file: UploadFile = File(...)):
     if file.filename != filename:
         raise HTTPException(
@@ -114,22 +144,96 @@ async def replace_existing_document(filename: str, file: UploadFile = File(...))
 
     task = replace_document.delay(str(file_path), filename)
 
-    return {
-        "filename": filename,
-        "size": os.path.getsize(file_path),
-        "path": str(file_path),
-        "task_id": task.id,
-        "message": "File uploaded successfully and queued for replacement processing",
-    }
+    db = SessionLocal()
+    try:
+        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        if doc:
+            doc.celery_task_id = task.id
+            doc.status = DocumentStatus.REPLACING
+            doc.last_error = None
+            doc.updated_at = datetime.utcnow()
+            db.commit()
+    finally:
+        db.close()
+
+    return JSONResponse(
+        status_code=202,
+        content={
+            "filename": filename,
+            "size": os.path.getsize(file_path),
+            "path": str(file_path),
+            "task_id": task.id,
+            "status": DocumentStatus.REPLACING,
+            "status_url": f"/api/v1/documents/{filename}/status",
+            "message": "File accepted and queued for replacement processing",
+        },
+    )
 
 
-@router.delete("/{filename}")
+@router.delete("/{filename}", status_code=202)
 async def delete_document(filename: str):
+    init_db()
+    db = SessionLocal()
+    try:
+        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+    finally:
+        db.close()
+
+    if not doc:
+        raise HTTPException(
+            status_code=404,
+            detail=f"File '{filename}' is not indexed.",
+        )
+
     task = delete_by_filename.delay(filename)
+
+    db = SessionLocal()
+    try:
+        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        if doc:
+            doc.celery_task_id = task.id
+            doc.status = DocumentStatus.DELETING
+            doc.last_error = None
+            doc.updated_at = datetime.utcnow()
+            db.commit()
+    finally:
+        db.close()
+
+    return JSONResponse(
+        status_code=202,
+        content={
+            "filename": filename,
+            "task_id": task.id,
+            "status": DocumentStatus.DELETING,
+            "status_url": f"/api/v1/documents/{filename}/status",
+            "message": "Delete accepted and queued for processing",
+        },
+    )
+
+
+@router.get("/{filename}/status")
+async def get_document_status(filename: str):
+    init_db()
+    db = SessionLocal()
+    try:
+        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+    finally:
+        db.close()
+
+    if not doc:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No record found for '{filename}'.",
+        )
+
     return {
-        "filename": filename,
-        "task_id": task.id,
-        "message": "Delete queued successfully",
+        "filename": doc.filename,
+        "status": doc.status,
+        "celery_task_id": doc.celery_task_id,
+        "last_error": doc.last_error,
+        "chunk_count": doc.chunk_count,
+        "created_at": doc.created_at.isoformat() if doc.created_at else None,
+        "updated_at": doc.updated_at.isoformat() if doc.updated_at else None,
     }
 
 

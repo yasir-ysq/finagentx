@@ -70,6 +70,13 @@ OPENAI_API_KEY=your_openai_key_here
 SERPER_API_KEY=your_serper_key_here
 LANGCHAIN_TRACING_V2=true
 LANGCHAIN_API_KEY=your_langchain_key_here
+
+# Postgres (local)
+# Use a username/password instead of relying on peer/trust auth.
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/finagentx
+
+# Redis (local)
+REDIS_URL=redis://localhost:6379/0
 ```
 
 > **Important:** Never commit your `.env` file to version control. It should already be in `.gitignore`.
@@ -270,6 +277,42 @@ Tasks currently in use:
   ```bash
   export REDIS_URL=redis://your-redis-host:6379/0
   ```
+
+- **PostgreSQL** must be installed and running locally (default: `localhost:5432`). Follow these steps so the app user is created before the database and owns it from the start:
+  1. **Install and start PostgreSQL (pick one):**
+      ```bash
+      # macOS (Homebrew)
+      brew install postgresql@16
+      brew services start postgresql@16
+      ```
+
+      ```bash
+      # Docker (ephemeral local dev)
+      docker run --rm -p 5432:5432 \
+        -e POSTGRES_PASSWORD=postgres \
+        postgres:16
+      ```
+
+  2. **Create the application user and database (run via `psql` as a superuser):**
+      ```sql
+      -- Connect with a superuser, e.g. `psql -d postgres` (Homebrew) or `psql -h localhost -U postgres -d postgres` (Docker).
+      CREATE USER finagentx_app_user WITH PASSWORD 'YOUR_STRONG_PASSWORD';
+      CREATE DATABASE finagentx WITH OWNER finagentx_app_user ENCODING 'UTF8' TEMPLATE template1;
+      ```
+
+      > If you prefer to keep the database owned by `postgres`, skip the second statement above and instead grant privileges explicitly:
+      ```sql
+      GRANT CONNECT ON DATABASE finagentx TO finagentx_app_user;
+      \c finagentx
+      GRANT USAGE, CREATE ON SCHEMA public TO finagentx_app_user;
+      GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO finagentx_app_user;
+      GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO finagentx_app_user;
+      ```
+
+  3. **Configure the connection string (store in `.env`):**
+      ```bash
+      export DATABASE_URL=postgresql://finagentx_app_user:YOUR_STRONG_PASSWORD@localhost:5432/finagentx
+      ```
 
 ### Starting the Celery Worker
 
