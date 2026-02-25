@@ -79,6 +79,10 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/finagentx
 REDIS_URL=redis://localhost:6379/0
 ```
 
+> **Note (local vs stage/prod):** In local development, the `Makefile` targets (`make api`, `make worker`, `make up`) load environment variables by sourcing `.env` in a shell. If you use shell-style variable expansion like `${APP_DB_USER}` inside `DATABASE_URL`, it will only be expanded in that case.
+>
+> In stage/prod, do **not** rely on `.env` file parsing or interpolation. DevOps should set `DATABASE_URL` directly in the runtime environment (Kubernetes/ECS/systemd/etc.).
+
 > **Important:** Never commit your `.env` file to version control. It should already be in `.gitignore`.
 
 ### 4. Verify Your Setup
@@ -94,6 +98,20 @@ uv run python -m finagentx.main
 ```
 
 If both commands run without errors, you're ready to start developing!
+
+### 5. Importing FastAPI Endpoints into Postman (Using URL)
+
+FastAPI automatically exposes an OpenAPI (Swagger) specification that Postman can import directly by URL.
+
+#### Default OpenAPI URL
+When running FastAPI locally, the OpenAPI schema is available at:
+
+- http://127.0.0.1:8000/openapi.json  
+- http://localhost:8000/openapi.json  
+
+> Note: Adjust the port or base path if your application runs on a different configuration (for example, `http://localhost:8080/openapi.json`).
+
+
 
 ---
 
@@ -132,6 +150,11 @@ No manual editing or additional steps required — `uv add` handles everything i
 
 ```
 finagentx/
+├── alembic/              # Alembic migration environment
+│   ├── versions/         # Auto-generated migration scripts
+│   ├── env.py            # Migration runner (reads DATABASE_URL from env)
+│   ├── script.py.mako    # Template for new migration files
+│   └── README
 ├── src/
 │   ├── agents/           # AI agent implementations
 │   │   ├── bill_reminder.py
@@ -143,6 +166,9 @@ finagentx/
 │   │   └── routes/       # API route handlers
 │   │       ├── documents.py # Document CRUD endpoints
 │   │       └── tasks.py  # Task status endpoint
+│   ├── db/               # Database connection, models, and session
+│   │   ├── database.py   # Engine, SessionLocal, Base, run_migrations()
+│   │   └── models.py     # SQLAlchemy ORM models
 │   ├── workers/          # Celery background workers
 │   │   ├── celery_app.py # Celery app configuration
 │   │   └── tasks.py      # Celery task definitions
@@ -153,6 +179,7 @@ finagentx/
 ├── tests/                # Test files
 ├── notebooks/            # Jupyter notebooks for experimentation
 ├── data/                 # Data files (including uploads)
+├── alembic.ini           # Alembic configuration (no secrets)
 ├── config.py             # Configuration settings
 ├── main.py               # Application entry point
 ├── pyproject.toml        # Project metadata and dependencies
@@ -282,8 +309,9 @@ Tasks currently in use:
   1. **Install and start PostgreSQL (pick one):**
       ```bash
       # macOS (Homebrew)
-      brew install postgresql@16
-      brew services start postgresql@16
+      brew update
+      brew install postgresql
+      brew services start postgresql
       ```
 
       ```bash
@@ -293,26 +321,128 @@ Tasks currently in use:
         postgres:16
       ```
 
-  2. **Create the application user and database (run via `psql` as a superuser):**
-      ```sql
-      -- Connect with a superuser, e.g. `psql -d postgres` (Homebrew) or `psql -h localhost -U postgres -d postgres` (Docker).
-      CREATE USER finagentx_app_user WITH PASSWORD 'YOUR_STRONG_PASSWORD';
-      CREATE DATABASE finagentx WITH OWNER finagentx_app_user ENCODING 'UTF8' TEMPLATE template1;
+  2. **Bootstrap the database and app user (idempotent — safe to re-run):**
+
+      The bootstrap script (`scripts/bootstrap_db.py`) connects as a PG superuser and creates:
+      - The application user (`finagentx_app_user`)
+      - The environment-specific database (`finagentx_developer`, `finagentx_stage`, or `finagentx_prod`)
+      - Schema-level privileges so the app user can manage tables/sequences
+
+      ```bash
+      # Ensure your .env has the bootstrap variables (see .env.example),
+      # then run:
+      make db-bootstrap
       ```
 
-      > If you prefer to keep the database owned by `postgres`, skip the second statement above and instead grant privileges explicitly:
-      ```sql
-      GRANT CONNECT ON DATABASE finagentx TO finagentx_app_user;
-      \c finagentx
-      GRANT USAGE, CREATE ON SCHEMA public TO finagentx_app_user;
-      GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO finagentx_app_user;
-      GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO finagentx_app_user;
+      The script reads these env vars (all have sensible defaults for local dev):
+
+      | Variable | Default | Description |
+      |----------|---------|-------------|
+      | `FINAGENTX_ENV` | `developer` | Suffix for DB name: `finagentx_<env>` (`developer`, `stage`, `prod`) |
+      | `PG_SUPERUSER` | `postgres` | PG superuser to connect as |
+      | `PG_SUPERUSER_PASSWORD` | *(empty)* | Superuser password (empty works with local trust auth) |
+      | `PG_HOST` | `localhost` | PostgreSQL host |
+      | `PG_PORT` | `5432` | PostgreSQL port |
+      | `APP_DB_USER` | `finagentx_app_user` | App-level DB user to create |
+      | `APP_DB_PASSWORD` | `finagentx_app_pwd` | Password for the app user |
+
+      **Stage / Prod example** (platform team):
+      ```bash
+      FINAGENTX_ENV=stage \
+      PG_SUPERUSER=postgres \
+      PG_SUPERUSER_PASSWORD=<superuser-secret> \
+      PG_HOST=my-rds-host.aws.com \
+      APP_DB_PASSWORD=<strong-app-password> \
+        uv run python scripts/bootstrap_db.py
       ```
+
+      > **Note:** The bootstrap script handles infrastructure-level concerns (creating the
+      > database, the application user, and granting privileges) that must happen *before*
+      > Alembic can connect.  After bootstrapping, use Alembic for all schema changes.
 
   3. **Configure the connection string (store in `.env`):**
       ```bash
-      export DATABASE_URL=postgresql://finagentx_app_user:YOUR_STRONG_PASSWORD@localhost:5432/finagentx
+      DATABASE_URL=postgresql://finagentx_app_user:finagentx_app_pwd@localhost:5432/finagentx_developer
       ```
+
+      > For stage/prod deployments, set `DATABASE_URL` directly in the runtime environment rather than relying on `.env` file interpolation.
+
+### Database Migrations (Alembic)
+
+All database schema changes are managed by **Alembic**.  Tables are **never** created via `Base.metadata.create_all()` — migrations are the single source of truth for schema evolution across developer, stage, and prod environments.
+
+#### How It Works
+
+- `alembic/env.py` reads `DATABASE_URL` from the environment (same variable used by the application), so **no secrets are stored in `alembic.ini`**.
+- `alembic/versions/` contains ordered migration scripts.  Each script has an `upgrade()` and `downgrade()` function.
+- Alembic tracks which migrations have been applied in an `alembic_version` table in the database.
+
+#### Database Tables (Fresh Install)
+
+When you run migrations on a brand-new database, the following tables are created:
+
+| Table | Description |
+|-------|-------------|
+| `alembic_version` | Alembic internal tracking table (stores current migration revision) |
+| `document_metadata` | Stores per-document metadata: filename, path, type, chunk count, status, timestamps |
+| `document_chunks` | Stores individual text chunks extracted from documents (FK → `document_metadata`) |
+
+#### Quick Reference (Makefile)
+
+| Command | Description |
+|---------|-------------|
+| `make db-migrate` | Apply all pending migrations (`alembic upgrade head`) |
+| `make db-migration m="add_users_table"` | Autogenerate a new migration from model changes |
+| `make db-downgrade` | Roll back the last migration (`alembic downgrade -1`) |
+| `make db-downgrade rev=<revision>` | Roll back to a specific revision |
+| `make db-history` | Show full migration history |
+| `make db-current` | Show the revision currently applied in the database |
+| `make db-check` | Verify models are in sync with the DB (no pending changes) |
+| `make db-stamp` | Stamp the DB at head without running migrations |
+
+> **Tip:** `make up` and `make up-flower` automatically run `make db-migrate` before starting the API and worker, so your local DB is always up to date.
+
+#### Typical Developer Workflow
+
+1. **Modify a model** in `src/db/models.py` (add/change/remove a column, table, index, etc.).
+2. **Generate a migration:**
+   ```bash
+   make db-migration m="describe_your_change"
+   ```
+3. **Review** the generated file in `alembic/versions/` — autogenerate is good but not perfect; verify the `upgrade()` and `downgrade()` functions.
+4. **Apply the migration:**
+   ```bash
+   make db-migrate
+   ```
+5. **Commit** the migration file alongside your model changes.
+
+#### Stage / Prod Deployments
+
+In managed environments, run migrations as part of your deployment pipeline **before** starting the application:
+
+```bash
+# Set DATABASE_URL in the runtime environment, then:
+alembic upgrade head
+```
+
+Or use the programmatic helper (useful in Docker ENTRYPOINT scripts):
+
+```python
+from src.db.database import run_migrations
+run_migrations()
+```
+
+> **Important:** Never run `alembic downgrade` in production without careful planning. Downgrades can cause data loss.
+
+#### Existing Databases (One-Time Adoption)
+
+If your database already has tables created by the old `init_db()` method, stamp it so Alembic knows the initial migration is already applied:
+
+```bash
+make db-stamp
+```
+
+This writes the current head revision into the `alembic_version` table without executing any SQL against your existing tables.
 
 ### Starting the Celery Worker
 

@@ -1,5 +1,8 @@
 # Investment Tracker Agent
 from embeddings.rag_pipeline import run_rag
+from src.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 class InvestmentTracker:
     def __init__(self):
@@ -11,7 +14,9 @@ class InvestmentTracker:
         including gains, losses, and portfolio status.
         """
         query = "Summarize my current investment portfolio, including gains, losses, and overall status."
+        logger.info("portfolio_summary_requested")
         answer = run_rag(query)
+        logger.info("portfolio_summary_completed")
         return answer
 
     def investment_performance(self, period: str):
@@ -19,7 +24,9 @@ class InvestmentTracker:
         Generate a performance report for a given period.
         """
         query = f"Provide an investment performance summary for {period}, including returns and changes."
+        logger.info("investment_performance_requested", period=period)
         answer = run_rag(query)
+        logger.info("investment_performance_completed", period=period)
         return answer
 
 

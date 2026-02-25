@@ -1,130 +1,150 @@
-.PHONY: help install api worker flower dev dev-flower up up-flower down check-redis check-postgres stop-api restart-api
+.PHONY: help install db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp api worker flower dev dev-flower up up-flower down check-redis check-postgres stop-api restart-api
+
+# Common shell setup
+SHELL := /bin/bash
+SHELLFLAGS := -lc
+LOADENV := set -euo pipefail; set -a; [ -f .env ] && source .env; set +a
+CELERY := uv run celery -A src.workers.celery_app
+API_CMD := uv run uvicorn src.api.main:app --reload
+WORKER_CMD := $(CELERY) worker --loglevel=info
 
 help:
 	@echo "Targets:"
-	@echo "  make install      Install dependencies via uv"
-	@echo "  make api          Run FastAPI (uvicorn) with reload"
-	@echo "  make restart-api  Restart FastAPI (kills anything on :8000, then runs api)"
-	@echo "  make worker       Run Celery worker"
-	@echo "  make flower       Run Flower (Celery monitoring UI)"
-	@echo "  make dev          Run API + worker (2 processes)"
-	@echo "  make dev-flower   Run API + worker + flower (3 processes)"
-	@echo "  make up           Run full local stack (Redis + Postgres checks + API + worker)"
-	@echo "  make up-flower    Run full local stack (Redis + Postgres checks + API + worker + flower)"
-	@echo "  make down         Stop API/worker/flower and attempt to stop Redis/Postgres (brew services)"
+	@echo "  install        Install dependencies via uv"
+	@echo "  db-bootstrap   Create app DB user and database (idempotent, needs PG superuser)"
+	@echo "  db-migrate     Run Alembic migrations (upgrade to head)"
+	@echo "  db-migration   Autogenerate a new Alembic migration (pass m=\"description\")"
+	@echo "  db-downgrade   Downgrade one migration (pass rev=<target> to go further)"
+	@echo "  db-history     Show Alembic migration history"
+	@echo "  db-current     Show current Alembic revision in the database"
+	@echo "  db-check       Check if models are in sync with the database (no pending changes)"
+	@echo "  db-stamp       Stamp the database at head without running migrations"
+	@echo "  api            Run FastAPI (uvicorn) with reload"
+	@echo "  restart-api    Restart FastAPI (kills anything on :8000, then runs api)"
+	@echo "  worker         Run Celery worker"
+	@echo "  flower         Run Flower (Celery monitoring UI)"
+	@echo "  dev            Run API + worker (2 processes)"
+	@echo "  dev-flower     Run API + worker + flower (3 processes)"
+	@echo "  up             Run full local stack (Redis + Postgres checks + migrations + API + worker)"
+	@echo "  up-flower      Run full local stack (Redis + Postgres checks + migrations + API + worker + flower)"
+	@echo "  down           Stop API/worker/flower and attempt to stop Redis/Postgres (brew services)"
 
 install:
 	uv sync
 
+db-bootstrap:
+	@bash -lc '$(LOADENV); uv run python scripts/bootstrap_db.py'
+
+db-migrate:
+	@bash -lc '$(LOADENV); uv run alembic upgrade head'
+
+db-migration:
+	@bash -lc '$(LOADENV); uv run alembic revision --autogenerate -m "$(or $(m),auto)"'
+
+db-downgrade:
+	@bash -lc '$(LOADENV); uv run alembic downgrade $(or $(rev),-1)'
+
+db-history:
+	@bash -lc '$(LOADENV); uv run alembic history --verbose'
+
+db-current:
+	@bash -lc '$(LOADENV); uv run alembic current'
+
+db-check:
+	@bash -lc '$(LOADENV); uv run alembic check'
+
+db-stamp:
+	@bash -lc '$(LOADENV); uv run alembic stamp head'
+
 api:
-	@bash -lc 'set -euo pipefail; \
-		set -a; [ -f .env ] && source .env; set +a; \
-		uv run uvicorn src.api.main:app --reload'
+	@bash -lc '$(LOADENV); $(API_CMD)'
 
 stop-api:
-	@bash -lc 'set -euo pipefail; \
-		pids=$$(lsof -ti tcp:8000 2>/dev/null || true); \
-		if [ -n "$$pids" ]; then \
-			echo "Stopping FastAPI (pids: $$pids)"; \
-			kill $$pids 2>/dev/null || true; \
-			sleep 1; \
-		else \
-			echo "FastAPI: no process found on :8000"; \
-		fi'
+	@pids=$$(lsof -ti tcp:8000 2>/dev/null || true); \
+	if [ -n "$$pids" ]; then echo "Stopping FastAPI (pids: $$pids)"; kill $$pids 2>/dev/null || true; sleep 1; \
+	else echo "FastAPI: no process found on :8000"; fi
 
 restart-api: stop-api
 	$(MAKE) api
 
 worker:
-	@bash -lc 'set -euo pipefail; \
-		set -a; [ -f .env ] && source .env; set +a; \
-		uv run celery -A src.workers.celery_app worker --loglevel=info'
+	@bash -lc '$(LOADENV); $(WORKER_CMD)'
 
 flower:
-	@bash -lc 'set -euo pipefail; \
-		set -a; [ -f .env ] && source .env; set +a; \
-		uv run celery -A src.workers.celery_app flower'
+	@bash -lc '$(LOADENV); $(CELERY) flower'
 
 check-redis:
 	@bash -lc 'set -euo pipefail; \
-		if command -v redis-cli >/dev/null 2>&1 && redis-cli ping >/dev/null 2>&1; then \
-			echo "Redis: OK"; \
-			exit 0; \
-		fi; \
-		if command -v brew >/dev/null 2>&1 && brew list redis >/dev/null 2>&1; then \
-			echo "Redis: not reachable; attempting to start via brew services..."; \
-			brew services start redis || true; \
-			sleep 1; \
-			if command -v redis-cli >/dev/null 2>&1 && redis-cli ping >/dev/null 2>&1; then \
-				echo "Redis: OK"; \
-				exit 0; \
-			fi; \
-			echo "Redis: brew services start did not make Redis reachable."; \
-			brew services list | sed -n "1p;/redis/p" || true; \
-		fi; \
-		echo "Redis: NOT running."; \
-		echo ""; \
-		echo "Install/start options:"; \
-		echo "  - Homebrew: brew install redis && brew services start redis"; \
-		echo "  - Foreground: redis-server"; \
-		echo "  - Docker: docker run --rm -p 6379:6379 redis:7"; \
-		echo ""; \
-		echo "Then re-run: make up"; \
-		exit 1'
+	redis_ok() { command -v redis-cli >/dev/null 2>&1 && redis-cli ping >/dev/null 2>&1; }; \
+	if redis_ok; then echo "Redis: OK"; exit 0; fi; \
+	if command -v brew >/dev/null 2>&1 && brew list redis >/dev/null 2>&1; then \
+		echo "Redis: not reachable; attempting to start via brew services..."; \
+		brew services start redis || true; sleep 1; \
+		if redis_ok; then echo "Redis: OK"; exit 0; fi; \
+		echo "Redis: brew services start did not make Redis reachable."; \
+		brew services list | sed -n "1p;/redis/p" || true; \
+	fi; \
+	echo ""; echo "Redis: NOT running."; echo ""; echo "Install/start options:"; \
+	echo "  - Homebrew: brew install redis && brew services start redis"; \
+	echo "  - Foreground: redis-server"; \
+	echo "  - Docker: docker run --rm -p 6379:6379 redis:7"; echo ""; echo "Then re-run: make up"; \
+	exit 1'
 
 check-postgres:
-	@bash -lc 'set -euo pipefail; \
-		if command -v pg_isready >/dev/null 2>&1; then \
-			if pg_isready -h localhost -p 5432 >/dev/null 2>&1; then \
-				echo "Postgres: OK"; \
-				exit 0; \
+	@bash -lc '$(LOADENV); \
+	host="localhost"; port="5432"; db=""; \
+	if [ -n "$${DATABASE_URL:-}" ]; then \
+		parsed="$$(uv run python -c "import os; from urllib.parse import urlparse; u=urlparse(os.environ.get('\''DATABASE_URL'\'','\'''\'')); print(u.hostname or '\''localhost'\'', u.port or 5432, (u.path or '\'\'').lstrip('\''/'\''))")"; \
+		read -r host port db <<<"$$parsed"; \
+	fi; \
+	pg_isready_cmd="pg_isready"; \
+	if ! command -v pg_isready >/dev/null 2>&1; then \
+		for p in /opt/homebrew/opt/postgresql@{18,17,16,15}/bin /usr/local/opt/postgresql@{18,17,16,15}/bin; do \
+			[ -x "$$p/pg_isready" ] && pg_isready_cmd="$$p/pg_isready" && break; \
+		done; \
+	fi; \
+	check_ready() { "$$pg_isready_cmd" -h "$$host" -p "$$port" $${db:+-d "$$db"} >/dev/null 2>&1; }; \
+	if check_ready; then echo "Postgres: OK"; exit 0; fi; \
+	if command -v brew >/dev/null 2>&1; then \
+		for cand in postgresql@18 postgresql@17 postgresql@16 postgresql@15 postgresql; do \
+			if brew list "$$cand" >/dev/null 2>&1; then \
+				echo "Postgres: not reachable; attempting to start via brew services ($$cand)..."; \
+				brew services start "$$cand" || true; sleep 3; \
+				if check_ready; then echo "Postgres: OK"; exit 0; fi; \
+				echo "Postgres: brew services start did not make Postgres reachable."; \
+				brew services list | sed -n "1p;/postgres/p" || true; break; \
 			fi; \
-		fi; \
-		echo "Postgres: NOT reachable on localhost:5432."; \
-		echo ""; \
-		echo "Install/start options:"; \
-		echo "  - Homebrew: brew install postgresql@16 && brew services start postgresql@16"; \
-		echo "  - Docker: docker run --rm -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=finagentx postgres:16"; \
-		echo ""; \
-		echo "Also ensure DATABASE_URL is set (example):"; \
-		echo "  export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/finagentx"; \
-		echo ""; \
-		echo "Then re-run: make up"; \
-		exit 1'
+		done; \
+	fi; \
+	echo ""; echo "Postgres: NOT reachable on $$host:$$port."; echo ""; echo "Install/start options:"; \
+	echo "  - Homebrew: brew install postgresql@18 && brew services start postgresql@18"; \
+	echo "  - Docker: docker run --rm -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=finagentx_developer postgres:18"; \
+	echo ""; echo "Also ensure DATABASE_URL is set (example):"; \
+	echo "  export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/finagentx_developer"; echo ""; echo "Then re-run: make up"; \
+	exit 1'
 
 dev:
-	@bash -lc 'set -euo pipefail; \
-		set -a; [ -f .env ] && source .env; set +a; \
-		(uv run uvicorn src.api.main:app --reload) & api_pid=$$!; \
-		(uv run celery -A src.workers.celery_app worker --loglevel=info) & worker_pid=$$!; \
-		trap "kill $$api_pid $$worker_pid 2>/dev/null || true" INT TERM EXIT; \
-		wait'
+	@bash -lc '$(LOADENV); \
+	$(API_CMD) & api_pid=$$!; $(WORKER_CMD) & worker_pid=$$!; \
+	trap "kill $$api_pid $$worker_pid 2>/dev/null || true" INT TERM EXIT; wait'
 
 dev-flower:
-	@bash -lc 'set -euo pipefail; \
-		set -a; [ -f .env ] && source .env; set +a; \
-		(uv run uvicorn src.api.main:app --reload) & api_pid=$$!; \
-		(uv run celery -A src.workers.celery_app worker --loglevel=info) & worker_pid=$$!; \
-		(uv run celery -A src.workers.celery_app flower) & flower_pid=$$!; \
-		trap "kill $$api_pid $$worker_pid $$flower_pid 2>/dev/null || true" INT TERM EXIT; \
-		wait'
+	@bash -lc '$(LOADENV); \
+	$(API_CMD) & api_pid=$$!; $(WORKER_CMD) & worker_pid=$$!; $(CELERY) flower & flower_pid=$$!; \
+	trap "kill $$api_pid $$worker_pid $$flower_pid 2>/dev/null || true" INT TERM EXIT; wait'
 
-up: check-redis check-postgres dev
+up: check-redis check-postgres db-migrate dev
 
-up-flower: check-redis check-postgres dev-flower
+up-flower: check-redis check-postgres db-migrate dev-flower
 
 down:
-	@bash -lc 'set -euo pipefail; \
-		echo "Stopping API (port :8000)..."; \
-		api_pids=$$(lsof -ti tcp:8000 2>/dev/null || true); \
-		if [ -n "$$api_pids" ]; then kill $$api_pids 2>/dev/null || true; fi; \
-		echo "Stopping Celery/Flower (best-effort)..."; \
-		pkill -f "celery -A src.workers.celery_app worker" 2>/dev/null || true; \
-		pkill -f "celery -A src.workers.celery_app flower" 2>/dev/null || true; \
-		pkill -f "uvicorn src.api.main:app" 2>/dev/null || true; \
-		if command -v brew >/dev/null 2>&1; then \
-			echo "Stopping brew services (best-effort)..."; \
-			brew services stop redis >/dev/null 2>&1 || true; \
-			brew services stop postgresql@16 >/dev/null 2>&1 || true; \
-		fi; \
-		echo "Done."'
+	@echo "Stopping API (port :8000)..."; \
+	pids=$$(lsof -ti tcp:8000 2>/dev/null || true); [ -n "$$pids" ] && kill $$pids 2>/dev/null || true; \
+	echo "Stopping Celery/Flower (best-effort)..."; \
+	pkill -f "celery -A src.workers.celery_app" 2>/dev/null || true; \
+	pkill -f "uvicorn src.api.main:app" 2>/dev/null || true; \
+	if command -v brew >/dev/null 2>&1; then \
+		echo "Stopping brew services (best-effort)..."; \
+		brew services stop redis >/dev/null 2>&1 || true; \
+		brew services stop postgresql@18 >/dev/null 2>&1 || true; \
+	fi; echo "Done."

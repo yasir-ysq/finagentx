@@ -8,6 +8,10 @@ from pathlib import Path
 import PyPDF2
 import pandas as pd
 
+from src.logging_config import get_logger
+
+logger = get_logger(__name__)
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 INDEX_PATH = Path(__file__).resolve().parent / "faiss_index"
 
@@ -40,11 +44,12 @@ def load_documents():
                     continue
             if text.strip():
                 docs.append(Document(page_content=text, metadata={"source": str(file)}))
+    logger.info("documents_loaded", count=len(docs))
     return docs
 
 def build_faiss_index():
     documents = load_documents()
-    print(f"Loaded {len(documents)} documents")
+    logger.info("building_faiss_index", document_count=len(documents))
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
     split_docs = text_splitter.split_documents(documents)
 
@@ -53,7 +58,7 @@ def build_faiss_index():
     
     INDEX_PATH.mkdir(exist_ok=True)
     vector_store.save_local(str(INDEX_PATH))
-    print(f"Index saved at {INDEX_PATH}")
+    logger.info("faiss_index_saved", path=str(INDEX_PATH), chunks=len(split_docs))
 
 if __name__ == "__main__":
     build_faiss_index()
