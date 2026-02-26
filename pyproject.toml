@@ -8,6 +8,8 @@ dependencies = [
     "faiss-cpu>=1.13.2",
     "langchain>=1.2.10",
     "langchain-community>=0.4.1",
+    "langchain-huggingface>=0.1.0",
+    "sentence-transformers>=3.0.0",
     "langchain-openai>=1.1.9",
     "langchain-text-splitters>=1.1.0",
     "pandas>=3.0.0",
@@ -26,8 +28,12 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "ipywidgets>=8.1.8",
+    "jupyter>=1.1.1",
+    "plotly>=6.5.2",
     "pytest>=9.0.2",
     "ruff>=0.15.2",
+    "scikit-learn>=1.8.0",
 ]
 
 [tool.setuptools.packages.find]

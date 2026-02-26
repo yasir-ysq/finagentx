@@ -3,10 +3,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover
     from langchain.vectorstores import FAISS
 
-try:
-    from langchain_openai import OpenAIEmbeddings
-except ModuleNotFoundError:  # pragma: no cover
-    from langchain.embeddings.openai import OpenAIEmbeddings
+from src.embeddings import get_embeddings, INDEX_PATH
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
@@ -16,10 +13,9 @@ from src.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-INDEX_PATH = Path(__file__).resolve().parent / "faiss_index"
 
 def get_retriever(k=5):
-    embeddings = OpenAIEmbeddings()
+    embeddings = get_embeddings()
     vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
     return vector_store.as_retriever(search_kwargs={"k": k})
 
@@ -34,7 +30,7 @@ def retrieve_with_source(query: str, k: int = 5) -> List[Dict[str, Any]]:
         - metadata: Combined metadata (filename, source, document_id, chunk_index)
         - score: Similarity score from FAISS
     """
-    embeddings = OpenAIEmbeddings()
+    embeddings = get_embeddings()
     vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
     
     # Use similarity_search_with_score to get scores

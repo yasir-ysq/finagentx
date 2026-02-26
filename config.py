@@ -1,5 +1,7 @@
 # Configurations (paths, API keys, model settings)
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +23,14 @@ class Settings(BaseSettings):
     log_level: str
     database_url: str
     redis_url: str
+
+    # --- Embedding configuration --------------------------------
+    # "openai" (paid, requires OPENAI_API_KEY) or "huggingface" (free, runs locally)
+    embedding_provider: Literal["openai", "huggingface"] = "openai"
+    # Model name passed to the chosen provider.
+    # OpenAI default: "text-embedding-3-small"
+    # HuggingFace default: "all-MiniLM-L6-v2"
+    embedding_model: str = ""
 
 
 settings = Settings()

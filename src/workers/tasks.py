@@ -12,15 +12,14 @@ from src.db.models import DocumentChunk, DocumentMetadata, DocumentStatus
 from src.file_types import ALLOWED_EXTENSIONS, PLAINTEXT_EXTENSIONS
 from src.logging_config import get_logger
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_openai import OpenAIEmbeddings
 from langchain_community.vectorstores import FAISS
+from src.embeddings import get_embeddings, INDEX_PATH
 from langchain_core.documents import Document
 import PyPDF2
 import pandas as pd
 
 logger = get_logger(__name__)
 
-INDEX_PATH = Path(__file__).resolve().parent.parent / "embeddings" / "faiss_index"
 UPLOAD_DIR = Path("data/uploads")
 
 
@@ -114,7 +113,7 @@ def save_document_chunks(file_path: str, filename: str, split_docs: list[Documen
 
 
 def delete_documents_from_faiss(filename: str) -> dict:
-    embeddings = OpenAIEmbeddings()
+    embeddings = get_embeddings()
     if not INDEX_PATH.exists():
         return {"faiss": "missing_index", "vectors_deleted": 0}
 
@@ -216,7 +215,7 @@ def process_file_for_embedding_impl(file_path: str, filename: str) -> dict:
         chunk_doc.metadata["document_id"] = doc_id
         chunk_doc.metadata["chunk_index"] = idx
 
-    embeddings = OpenAIEmbeddings()
+    embeddings = get_embeddings()
 
     if INDEX_PATH.exists():
         vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
@@ -254,7 +253,7 @@ def process_file_for_embedding(self, file_path: str, filename: str) -> dict:
         return result
 
     except Exception as exc:
-        logger.error("process_file_task_error: %s (retry %d)", exc, self.request.retries)
+        logger.exception("process_file_task_error: %s (retry %d)", exc, self.request.retries)
         if self.request.retries >= self.max_retries:
             update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
         self.retry(exc=exc)
@@ -275,7 +274,7 @@ def delete_by_filename(self, filename: str) -> dict:
             **file_result,
         }
     except Exception as exc:
-        logger.error("delete_task_error: %s (retry %d)", exc, self.request.retries)
+        logger.exception("delete_task_error: %s (retry %d)", exc, self.request.retries)
         if self.request.retries >= self.max_retries:
             update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
         self.retry(exc=exc)
@@ -310,7 +309,7 @@ def replace_document(self, file_path: str, filename: str) -> dict:
             **process_result,
         }
     except Exception as exc:
-        logger.error("replace_task_error: %s (retry %d)", exc, self.request.retries)
+        logger.exception("replace_task_error: %s (retry %d)", exc, self.request.retries)
         if self.request.retries >= self.max_retries:
             update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
         self.retry(exc=exc)

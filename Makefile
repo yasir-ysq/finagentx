@@ -1,4 +1,4 @@
-.PHONY: help install db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp api worker flower dev dev-flower up up-flower down check-redis check-postgres stop-api restart-api
+.PHONY: help install db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp api worker flower dev dev-flower up up-flower down check-redis check-postgres stop-api restart-api inspect-index jupyter stop-jupyter run-notebook
 
 # Common shell setup
 SHELL := /bin/bash
@@ -28,6 +28,10 @@ help:
 	@echo "  up             Run full local stack (Redis + Postgres checks + migrations + API + worker)"
 	@echo "  up-flower      Run full local stack (Redis + Postgres checks + migrations + API + worker + flower)"
 	@echo "  down           Stop API/worker/flower and attempt to stop Redis/Postgres (brew services)"
+	@echo "  inspect-index  Show FAISS index summary (vector count, filenames, chunk previews)"
+	@echo "  jupyter        Start Jupyter notebook server"
+	@echo "  stop-jupyter   Stop Jupyter notebook server"
+	@echo "  run-notebook   Execute explore_index.ipynb and save output in-place (pass nb=<path> to override)"
 
 install:
 	uv sync
@@ -148,3 +152,21 @@ down:
 		brew services stop redis >/dev/null 2>&1 || true; \
 		brew services stop postgresql@18 >/dev/null 2>&1 || true; \
 	fi; echo "Done."
+
+inspect-index:
+	@bash -lc '$(LOADENV); uv run python scripts/inspect_index.py'
+
+start-jupyter:
+	@bash -lc '$(LOADENV); uv run jupyter notebook notebooks/'
+
+stop-jupyter:
+	@pids=$$(lsof -ti tcp:8888 2>/dev/null || true); \
+	if [ -n "$$pids" ]; then echo "Stopping Jupyter (pids: $$pids)"; kill $$pids 2>/dev/null || true; \
+	else echo "Jupyter: no process found on :8888"; fi
+
+run-notebook:
+	@bash -lc '$(LOADENV); \
+	NB="$(or $(nb),notebooks/explore_index.ipynb)"; \
+	echo "Executing $$NB ..."; \
+	uv run jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=120 --inplace "$$NB"; \
+	echo "✅ $$NB executed successfully."'
