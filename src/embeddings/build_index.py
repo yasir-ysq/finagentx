@@ -44,12 +44,10 @@ def load_documents():
                     continue
             if text.strip():
                 docs.append(Document(page_content=text, metadata={"source": str(file)}))
-    logger.info("documents_loaded", count=len(docs))
     return docs
 
 def build_faiss_index():
     documents = load_documents()
-    logger.info("building_faiss_index", document_count=len(documents))
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
     split_docs = text_splitter.split_documents(documents)
 
@@ -58,7 +56,6 @@ def build_faiss_index():
     
     INDEX_PATH.mkdir(exist_ok=True)
     vector_store.save_local(str(INDEX_PATH))
-    logger.info("faiss_index_saved", path=str(INDEX_PATH), chunks=len(split_docs))
 
 if __name__ == "__main__":
     build_faiss_index()

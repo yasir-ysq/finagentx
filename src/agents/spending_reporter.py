@@ -14,9 +14,7 @@ class SpendingReporter:
         including categories, totals, and insights.
         """
         query = f"Generate a detailed spending report for {month} with totals, categories, and any notable trends."
-        logger.info("spending_report_requested", month=month)
         answer = run_rag(query)
-        logger.info("spending_report_completed", month=month)
         return answer
 
 

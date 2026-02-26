@@ -31,10 +31,8 @@ class SearchRequest(BaseModel):
 @router.post("/", status_code=202)
 async def create_document(file: UploadFile = File(...)):
     file_ext = Path(file.filename).suffix.lower()
-    log = logger.bind(filename=file.filename, file_ext=file_ext)
 
     if file_ext not in ALLOWED_EXTENSIONS:
-        log.warning("upload_rejected_bad_type")
         raise HTTPException(
             status_code=400,
             detail=f"File type '{file_ext}' not allowed. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}",
@@ -43,7 +41,6 @@ async def create_document(file: UploadFile = File(...)):
     file_path = UPLOAD_DIR / file.filename
 
     if file_path.exists():
-        log.warning("upload_rejected_file_exists")
         raise HTTPException(
             status_code=409,
             detail=f"File '{file.filename}' already exists. Use PUT /api/v1/documents/{file.filename} to replace.",
@@ -56,7 +53,6 @@ async def create_document(file: UploadFile = File(...)):
         db.close()
 
     if indexed:
-        log.warning("upload_rejected_already_indexed")
         raise HTTPException(
             status_code=409,
             detail=f"File '{file.filename}' is already indexed. Use PUT /api/v1/documents/{file.filename} to replace.",
@@ -65,9 +61,8 @@ async def create_document(file: UploadFile = File(...)):
     try:
         with file_path.open("wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-        log.info("file_saved_to_disk", path=str(file_path))
     except Exception as e:
-        log.error("file_save_failed", error=str(e))
+        logger.error("file_save_failed: %s", e)
         raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
     finally:
         file.file.close()
@@ -82,12 +77,10 @@ async def create_document(file: UploadFile = File(...)):
         )
         db.add(doc_meta)
         db.commit()
-        log.info("document_metadata_created")
     finally:
         db.close()
 
     task = process_file_for_embedding.delay(str(file_path), file.filename)
-    log = log.bind(task_id=task.id)
 
     db = SessionLocal()
     try:
@@ -100,7 +93,6 @@ async def create_document(file: UploadFile = File(...)):
     finally:
         db.close()
 
-    log.info("document_upload_accepted", size=os.path.getsize(file_path))
     return JSONResponse(
         status_code=202,
         content={
@@ -117,9 +109,7 @@ async def create_document(file: UploadFile = File(...)):
 
 @router.put("/{filename}", status_code=202)
 async def replace_existing_document(filename: str, file: UploadFile | None = File(None)):
-    log = logger.bind(filename=filename)
     if not filename or not filename.strip():
-        log.warning("replace_rejected_empty_filename")
         raise HTTPException(
             status_code=400,
             detail=(
@@ -128,7 +118,6 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
             ),
         )
     if file is None or not getattr(file, "filename", None):
-        log.warning("replace_rejected_no_file")
         raise HTTPException(
             status_code=400,
             detail=(
@@ -137,7 +126,6 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
             ),
         )
     if file.filename != filename:
-        log.warning("replace_rejected_name_mismatch", uploaded_name=file.filename)
         raise HTTPException(
             status_code=400,
             detail=(
@@ -148,7 +136,6 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
 
     file_ext = Path(filename).suffix.lower()
     if file_ext not in ALLOWED_EXTENSIONS:
-        log.warning("replace_rejected_bad_type", file_ext=file_ext)
         raise HTTPException(
             status_code=400,
             detail=f"File type '{file_ext}' not allowed. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}",
@@ -161,7 +148,6 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
         db.close()
 
     if not indexed:
-        log.warning("replace_rejected_not_indexed")
         raise HTTPException(
             status_code=404,
             detail=f"File '{filename}' is not indexed. Use POST /api/v1/documents to add it first.",
@@ -172,15 +158,13 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
     try:
         with file_path.open("wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-        log.info("replacement_file_saved", path=str(file_path))
     except Exception as e:
-        log.error("replacement_file_save_failed", error=str(e))
+        logger.error("replacement_file_save_failed: %s", e)
         raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
     finally:
         file.file.close()
 
     task = replace_document.delay(str(file_path), filename)
-    log = log.bind(task_id=task.id)
 
     db = SessionLocal()
     try:
@@ -194,7 +178,6 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
     finally:
         db.close()
 
-    log.info("document_replace_accepted", size=os.path.getsize(file_path))
     return JSONResponse(
         status_code=202,
         content={
@@ -211,7 +194,6 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
 
 @router.delete("/{filename}", status_code=202)
 async def delete_document(filename: str):
-    log = logger.bind(filename=filename)
     db = SessionLocal()
     try:
         doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
@@ -219,14 +201,12 @@ async def delete_document(filename: str):
         db.close()
 
     if not doc:
-        log.warning("delete_rejected_not_found")
         raise HTTPException(
             status_code=404,
             detail=f"File '{filename}' is not indexed.",
         )
 
     task = delete_by_filename.delay(filename)
-    log = log.bind(task_id=task.id)
 
     db = SessionLocal()
     try:
@@ -240,7 +220,6 @@ async def delete_document(filename: str):
     finally:
         db.close()
 
-    log.info("document_delete_accepted")
     return JSONResponse(
         status_code=202,
         content={
@@ -255,7 +234,6 @@ async def delete_document(filename: str):
 
 @router.get("/{filename}/status")
 async def get_document_status(filename: str):
-    log = logger.bind(filename=filename)
     db = SessionLocal()
     try:
         doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
@@ -263,12 +241,10 @@ async def get_document_status(filename: str):
         db.close()
 
     if not doc:
-        log.warning("status_not_found")
         raise HTTPException(
             status_code=404,
             detail=f"No record found for '{filename}'.",
         )
-    log.debug("status_retrieved", status=doc.status)
 
     return {
         "filename": doc.filename,
@@ -283,15 +259,11 @@ async def get_document_status(filename: str):
 
 @router.post("/search")
 async def search_documents(request: SearchRequest):
-    log = logger.bind(top_k=request.top_k)
     if not request.query.strip():
-        log.warning("search_rejected_empty_query")
         raise HTTPException(status_code=400, detail="query must be a non-empty string")
 
     if not FAISS_INDEX_PATH.exists():
-        log.info("search_no_index")
         return {"query": request.query, "top_k": request.top_k, "results": []}
 
     results = retrieve_with_source(request.query, k=request.top_k)
-    log.info("search_completed", result_count=len(results))
     return {"query": request.query, "top_k": request.top_k, "results": results}

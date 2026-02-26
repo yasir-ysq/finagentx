@@ -4,12 +4,12 @@ Reads DATABASE_URL from the environment so the same connection string used by
 the application is reused for migrations.  No secrets are stored in alembic.ini.
 """
 
-import os
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
+from config import settings
 
 # ---------------------------------------------------------------------------
 # Alembic Config object – gives access to values in alembic.ini.
@@ -21,15 +21,14 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # ---------------------------------------------------------------------------
-# Resolve the database URL from the environment.
+# Resolve the database URL from the central settings.
 # ---------------------------------------------------------------------------
-database_url = os.getenv("DATABASE_URL")
-if not database_url:
+if not settings.database_url:
     raise RuntimeError(
         "DATABASE_URL environment variable is not set. "
         "Alembic needs it to connect to the database."
     )
-config.set_main_option("sqlalchemy.url", database_url)
+config.set_main_option("sqlalchemy.url", settings.database_url)
 
 # ---------------------------------------------------------------------------
 # Import the project's declarative Base so autogenerate can diff models

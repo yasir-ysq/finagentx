@@ -19,7 +19,6 @@ logger = get_logger(__name__)
 INDEX_PATH = Path(__file__).resolve().parent / "faiss_index"
 
 def get_retriever(k=5):
-    logger.debug("loading_faiss_retriever", k=k)
     embeddings = OpenAIEmbeddings()
     vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
     return vector_store.as_retriever(search_kwargs={"k": k})
@@ -35,14 +34,11 @@ def retrieve_with_source(query: str, k: int = 5) -> List[Dict[str, Any]]:
         - metadata: Combined metadata (filename, source, document_id, chunk_index)
         - score: Similarity score from FAISS
     """
-    log = logger.bind(k=k)
-    log.debug("retrieve_with_source_started")
     embeddings = OpenAIEmbeddings()
     vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
     
     # Use similarity_search_with_score to get scores
     results = vector_store.similarity_search_with_score(query, k=k)
-    log.debug("faiss_search_completed", raw_results=len(results))
     
     db = SessionLocal()
     try:
@@ -81,7 +77,6 @@ def retrieve_with_source(query: str, k: int = 5) -> List[Dict[str, Any]]:
                 "score": float(score),
             })
         
-        log.info("retrieve_with_source_completed", result_count=len(output))
         return output
     finally:
         db.close()
