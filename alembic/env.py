@@ -9,7 +9,7 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from config import settings
+from src.config import settings
 
 # ---------------------------------------------------------------------------
 # Alembic Config object – gives access to values in alembic.ini.
@@ -23,12 +23,7 @@ if config.config_file_name is not None:
 # ---------------------------------------------------------------------------
 # Resolve the database URL from the central settings.
 # ---------------------------------------------------------------------------
-if not settings.database_url:
-    raise RuntimeError(
-        "DATABASE_URL environment variable is not set. "
-        "Alembic needs it to connect to the database."
-    )
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", settings.effective_database_url)
 
 # ---------------------------------------------------------------------------
 # Import the project's declarative Base so autogenerate can diff models

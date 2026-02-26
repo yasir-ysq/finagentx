@@ -192,8 +192,13 @@ def bootstrap() -> None:
     # Done ----------------------------------------------------------------------
     print()
     print("Bootstrap complete. Next steps:")
-    print(f"  1. Ensure your .env has:")
-    print(f"       DATABASE_URL=postgresql://{APP_DB_USER}:<password>@{PG_HOST}:{PG_PORT}/{DB_NAME}")
+    print(f"  1. Ensure your .env has the DB connection variables set:")
+    print(f"       APP_DB_USER={APP_DB_USER}")
+    print(f"       APP_DB_PASSWORD=<password>")
+    print(f"       PG_HOST={PG_HOST}")
+    print(f"       PG_PORT={PG_PORT}")
+    print(f"       FINAGENTX_ENV={FINAGENTX_ENV}")
+    print(f"     (DATABASE_URL is computed automatically from these)")
     print(f"  2. Run Alembic migrations:  uv run alembic upgrade head")
     print()
 

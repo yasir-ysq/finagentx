@@ -1,11 +1,11 @@
 from fastapi import FastAPI, Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from src.logging_config import get_logger
+from logging_config import get_logger
 
 logger = get_logger(__name__)
 
-from src.api.routes import documents, tasks
+from api.routes import documents, tasks
 
 app = FastAPI(
     title="FinAgentX API",

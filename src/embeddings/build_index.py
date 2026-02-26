@@ -2,13 +2,13 @@
 import os
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import FAISS
-from src.embeddings import get_embeddings, INDEX_PATH
+from embeddings import get_embeddings, INDEX_PATH
 from langchain_core.documents import Document
 from pathlib import Path
 import PyPDF2
 import pandas as pd
 
-from src.logging_config import get_logger
+from logging_config import get_logger
 
 logger = get_logger(__name__)
 

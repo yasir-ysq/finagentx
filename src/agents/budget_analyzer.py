@@ -1,6 +1,6 @@
 # Budget Analyzer Agent
 from embeddings.rag_pipeline import run_rag
-from src.logging_config import get_logger
+from logging_config import get_logger
 
 logger = get_logger(__name__)
 

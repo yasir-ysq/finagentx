@@ -7,13 +7,13 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from src.db.database import SessionLocal
-from src.db.models import DocumentMetadata, DocumentStatus
-from src.embeddings.retriever import INDEX_PATH as FAISS_INDEX_PATH
-from src.embeddings.retriever import retrieve_with_source
-from src.file_types import ALLOWED_EXTENSIONS
-from src.logging_config import get_logger
-from src.workers.tasks import delete_by_filename, process_file_for_embedding, replace_document
+from db.database import SessionLocal
+from db.models import DocumentMetadata, DocumentStatus
+from embeddings.retriever import INDEX_PATH as FAISS_INDEX_PATH
+from embeddings.retriever import retrieve_with_source
+from file_types import ALLOWED_EXTENSIONS
+from logging_config import get_logger
+from workers.tasks import delete_by_filename, process_file_for_embedding, replace_document
 
 logger = get_logger(__name__)
 

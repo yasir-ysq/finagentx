@@ -1,7 +1,7 @@
 """
 Celery application configuration.
 
-Run worker with: celery -A src.workers.celery_app worker --loglevel=info
+Run worker with: celery -A workers.celery_app worker --loglevel=info
 """
 import sys
 
@@ -9,7 +9,7 @@ from celery import Celery
 from celery.signals import after_setup_logger, task_failure
 
 from config import settings
-from src.logging_config import get_logger, setup_logging
+from logging_config import get_logger, setup_logging
 
 logger = get_logger(__name__)
 
@@ -17,7 +17,7 @@ celery_app = Celery(
     "finagentx",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["src.workers.tasks"],
+    include=["workers.tasks"],
 )
 
 _worker_pool = "threads" if sys.platform == "darwin" else "prefork"

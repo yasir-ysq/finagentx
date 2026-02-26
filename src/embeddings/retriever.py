@@ -3,13 +3,13 @@ try:
 except ModuleNotFoundError:  # pragma: no cover
     from langchain.vectorstores import FAISS
 
-from src.embeddings import get_embeddings, INDEX_PATH
+from . import get_embeddings, INDEX_PATH
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
-from src.db.database import SessionLocal
-from src.db.models import DocumentChunk, DocumentMetadata
-from src.logging_config import get_logger
+from db.database import SessionLocal
+from db.models import DocumentChunk, DocumentMetadata
+from logging_config import get_logger
 
 logger = get_logger(__name__)
 

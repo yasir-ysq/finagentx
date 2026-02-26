@@ -7,13 +7,13 @@ from pathlib import Path
 from celery import shared_task
 from datetime import datetime
 
-from src.db.database import SessionLocal
-from src.db.models import DocumentChunk, DocumentMetadata, DocumentStatus
-from src.file_types import ALLOWED_EXTENSIONS, PLAINTEXT_EXTENSIONS
-from src.logging_config import get_logger
+from db.database import SessionLocal
+from db.models import DocumentChunk, DocumentMetadata, DocumentStatus
+from file_types import ALLOWED_EXTENSIONS, PLAINTEXT_EXTENSIONS
+from logging_config import get_logger
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import FAISS
-from src.embeddings import get_embeddings, INDEX_PATH
+from embeddings import get_embeddings, INDEX_PATH
 from langchain_core.documents import Document
 import PyPDF2
 import pandas as pd

@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from celery.result import AsyncResult
 
-from src.logging_config import get_logger
-from src.workers.celery_app import celery_app
+from logging_config import get_logger
+from workers.celery_app import celery_app
 
 logger = get_logger(__name__)
 
