@@ -1,8 +1,8 @@
 # Build Index for RAG / Vectorization
 import os
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_openai import OpenAIEmbeddings
 from langchain_community.vectorstores import FAISS
+from src.embeddings import get_embeddings, INDEX_PATH
 from langchain_core.documents import Document
 from pathlib import Path
 import PyPDF2
@@ -13,7 +13,6 @@ from src.logging_config import get_logger
 logger = get_logger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-INDEX_PATH = Path(__file__).resolve().parent / "faiss_index"
 
 def load_text_from_pdf(file_path):
     text = ""
@@ -51,7 +50,7 @@ def build_faiss_index():
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
     split_docs = text_splitter.split_documents(documents)
 
-    embeddings = OpenAIEmbeddings()
+    embeddings = get_embeddings()
     vector_store = FAISS.from_documents(split_docs, embeddings)
     
     INDEX_PATH.mkdir(exist_ok=True)
