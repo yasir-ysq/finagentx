@@ -4,12 +4,18 @@ Reads DATABASE_URL from the environment so the same connection string used by
 the application is reused for migrations.  No secrets are stored in alembic.ini.
 """
 
+import sys
+from pathlib import Path
+
+# Add src directory to Python path so imports work without 'src.' prefix
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from src.config import settings
+from config import settings
 
 # ---------------------------------------------------------------------------
 # Alembic Config object – gives access to values in alembic.ini.
@@ -29,8 +35,8 @@ config.set_main_option("sqlalchemy.url", settings.effective_database_url)
 # Import the project's declarative Base so autogenerate can diff models
 # against the live schema.  All models must be imported before this point.
 # ---------------------------------------------------------------------------
-from src.db.database import Base  # noqa: E402
-import src.db.models  # noqa: E402, F401 – side-effect: registers models on Base
+from db.database import Base  # noqa: E402
+import db.models  # noqa: E402, F401 – side-effect: registers models on Base
 
 target_metadata = Base.metadata
 

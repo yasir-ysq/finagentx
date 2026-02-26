@@ -3,9 +3,9 @@
 # Common shell setup
 SHELL := /bin/bash
 SHELLFLAGS := -lc
-LOADENV := set -euo pipefail; set -a; [ -f .env ] && source .env; set +a
-CELERY := uv run celery -A src.workers.celery_app
-API_CMD := uv run uvicorn src.api.main:app --reload
+LOADENV := set -euo pipefail; set -a; [ -f .env ] && source .env; set +a; export PYTHONPATH="$${PWD}/src:$${PYTHONPATH:-}"
+CELERY := uv run celery -A workers.celery_app
+API_CMD := uv run uvicorn api.main:app --reload
 WORKER_CMD := $(CELERY) worker --loglevel=info
 
 help:
@@ -145,8 +145,8 @@ down:
 	@echo "Stopping API (port :8000)..."; \
 	pids=$$(lsof -ti tcp:8000 2>/dev/null || true); [ -n "$$pids" ] && kill $$pids 2>/dev/null || true; \
 	echo "Stopping Celery/Flower (best-effort)..."; \
-	pkill -f "celery -A src.workers.celery_app" 2>/dev/null || true; \
-	pkill -f "uvicorn src.api.main:app" 2>/dev/null || true; \
+	pkill -f "celery -A workers.celery_app" 2>/dev/null || true; \
+	pkill -f "uvicorn api.main:app" 2>/dev/null || true; \
 	if command -v brew >/dev/null 2>&1; then \
 		echo "Stopping brew services (best-effort)..."; \
 		brew services stop redis >/dev/null 2>&1 || true; \
