@@ -17,10 +17,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    finagentx_env: str = "developer"
-    log_level: str = "INFO"
-    database_url: str = ""
-    redis_url: str = "redis://localhost:6379/0"
+    finagentx_env: str
+    log_level: str
+    database_url: str
+    redis_url: str
 
 
 settings = Settings()

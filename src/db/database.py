@@ -7,12 +7,6 @@ from src.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-if not settings.database_url:
-    raise RuntimeError(
-        "DATABASE_URL is not set. Create a .env file (or export DATABASE_URL) "
-        "and restart the API/worker."
-    )
-
 engine = create_engine(settings.database_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
