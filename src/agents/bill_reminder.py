@@ -13,9 +13,7 @@ class BillReminder:
         Ask RAG pipeline to list upcoming bills from all stored documents.
         """
         query = "List all upcoming bills and their due dates."
-        logger.info("upcoming_bills_requested")
         answer = run_rag(query)
-        logger.info("upcoming_bills_completed")
         return answer
 
 

@@ -1,35 +1,15 @@
 """Database connection and session management."""
-import os
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
+from config import settings
 from src.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-if not DATABASE_URL:
-    raise RuntimeError(
-        "DATABASE_URL is not set. Create a .env file (or export DATABASE_URL) "
-        "and restart the API/worker."
-    )
-
-engine = create_engine(DATABASE_URL)
+engine = create_engine(settings.database_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
-
-logger.info("database_engine_created", url=DATABASE_URL.split("@")[-1])
-
-
-@event.listens_for(engine, "connect")
-def _on_connect(dbapi_connection, connection_record):
-    logger.debug("db_connection_opened")
-
-
-@event.listens_for(engine, "checkout")
-def _on_checkout(dbapi_connection, connection_record, connection_proxy):
-    logger.debug("db_connection_checked_out")
 
 
 def get_db():
@@ -53,6 +33,4 @@ def run_migrations():
     from alembic.config import Config
 
     alembic_cfg = Config("alembic.ini")
-    logger.info("alembic_upgrade_started")
     command.upgrade(alembic_cfg, "head")
-    logger.info("alembic_upgrade_completed")
