@@ -26,6 +26,9 @@ build/
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
+# FAISS index
+src/embeddings/faiss_index/
+
 # OS files
 .DS_Store
 Thumbs.db
