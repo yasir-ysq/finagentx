@@ -9,10 +9,11 @@ def run_rag(query):
     retriever = get_retriever()
     llm = get_llm()
     qa = RetrievalQA.from_chain_type(llm=llm, retriever=retriever)
-    answer = qa.run(query)
-    return answer
+    answer = qa.invoke({"query": query})
+    return answer["result"]
 
 if __name__ == "__main__":
-    query = "Summarize my bills for January 2026"
+    # query = "Is it single quote or double quotesfor SQL string literals?"
+    query = "SQL clauses SELECT, FROM, JOIN, WHERE are vertically or horizontally aligned?"
     result = run_rag(query)
     print(result)

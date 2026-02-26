@@ -22,7 +22,7 @@ _EMBEDDING_DEFAULTS: dict[str, str] = {
 
 _LLM_DEFAULTS: dict[str, str] = {
     "openai": "gpt-4",
-    "huggingface": "HuggingFaceH4/zephyr-7b-beta",
+    "huggingface": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
     "ollama": "llama3",
 }
 

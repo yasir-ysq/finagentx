@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     embedding_provider: Literal["openai", "huggingface"] = "huggingface"
     embedding_model: str = "all-MiniLM-L6-v2"
     llm_provider: Literal["openai", "huggingface", "ollama"] = "huggingface"
-    llm_model: str = "HuggingFaceH4/zephyr-7b-beta"
+    llm_model: str = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
     llm_temperature: float = 0.0
     ollama_base_url: str = "http://localhost:11434"
 
