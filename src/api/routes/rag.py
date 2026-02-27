@@ -22,12 +22,13 @@ class RAGQueryResponse(BaseModel):
 @router.post("/query", response_model=RAGQueryResponse)
 async def rag_query(request: RAGQueryRequest):
     """Run a query through the RAG pipeline: embed → retrieve → LLM answer."""
+    logger.info("RAG query received: %s (k=%d)", request.query, request.k)
     try:
         from embeddings.rag_pipeline import run_rag
-        from embeddings.retriever import retrieve_with_source
+        from embeddings.retriever import enrich_documents_with_db
 
-        sources = retrieve_with_source(request.query, k=request.k)
-        answer = run_rag(request.query)
+        answer, source_documents = run_rag(request.query, k=request.k, return_sources=True)
+        sources = enrich_documents_with_db(source_documents)
 
         return RAGQueryResponse(
             query=request.query,

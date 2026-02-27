@@ -77,6 +77,50 @@ def retrieve_with_source(query: str, k: int = 5) -> List[Dict[str, Any]]:
     finally:
         db.close()
 
+
+def enrich_documents_with_db(docs: List[Any]) -> List[Dict[str, Any]]:
+    db = SessionLocal()
+    try:
+        output: List[Dict[str, Any]] = []
+        for doc in docs:
+            document_id = getattr(doc, "metadata", {}).get("document_id")
+            chunk_index = getattr(doc, "metadata", {}).get("chunk_index")
+
+            db_content = None
+            db_metadata = None
+
+            if document_id is not None and chunk_index is not None:
+                chunk = (
+                    db.query(DocumentChunk)
+                    .filter(
+                        DocumentChunk.document_id == document_id,
+                        DocumentChunk.chunk_index == chunk_index,
+                    )
+                    .first()
+                )
+
+                if chunk:
+                    db_content = chunk.content
+                    doc_meta = db.query(DocumentMetadata).filter(DocumentMetadata.id == document_id).first()
+                    if doc_meta:
+                        db_metadata = {
+                            "filename": doc_meta.filename,
+                            "file_path": doc_meta.file_path,
+                            "file_type": doc_meta.file_type,
+                        }
+
+            output.append(
+                {
+                    "vector_content": getattr(doc, "page_content", None),
+                    "db_content": db_content,
+                    "metadata": {**getattr(doc, "metadata", {}), **(db_metadata or {})},
+                }
+            )
+
+        return output
+    finally:
+        db.close()
+
 if __name__ == "__main__":
     retriever = get_retriever()
     results = retriever.get_relevant_documents("Show me my last month's expenses")
