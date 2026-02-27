@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     finagentx_env: str
-    log_level: str
+    log_level: str = "INFO"
     pg_host: str = "localhost"
     pg_port: int = 5432
     app_db_user: str = "finagentx_app_user"
@@ -31,8 +31,8 @@ class Settings(BaseSettings):
 
     embedding_provider: Literal["openai", "huggingface"] = "huggingface"
     embedding_model: str = "all-MiniLM-L6-v2"
-    llm_provider: Literal["openai", "huggingface", "ollama"] = "huggingface"
-    llm_model: str = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+    llm_provider: Literal["openai", "huggingface", "ollama"] = "ollama"
+    llm_model: str = "llama3"
     llm_temperature: float = 0.0
     ollama_base_url: str = "http://localhost:11434"
 

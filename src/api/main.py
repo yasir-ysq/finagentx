@@ -5,7 +5,7 @@ from logging_config import get_logger
 
 logger = get_logger(__name__)
 
-from api.routes import documents, tasks
+from api.routes import documents, rag, tasks
 
 app = FastAPI(
     title="FinAgentX API",
@@ -29,6 +29,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 app.add_middleware(RequestLoggingMiddleware)
 
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["documents"])
+app.include_router(rag.router, prefix="/api/v1/rag", tags=["rag"])
 app.include_router(tasks.router, prefix="/api/v1", tags=["tasks"])
 
 
