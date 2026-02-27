@@ -1,9 +1,12 @@
 # Configurations (paths, API keys, model settings)
 
 from functools import cached_property
+from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
@@ -15,13 +18,13 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
     finagentx_env: str
-    log_level: str
+    log_level: str = "INFO"
     pg_host: str = "localhost"
     pg_port: int = 5432
     app_db_user: str = "finagentx_app_user"
@@ -31,8 +34,8 @@ class Settings(BaseSettings):
 
     embedding_provider: Literal["openai", "huggingface"] = "huggingface"
     embedding_model: str = "all-MiniLM-L6-v2"
-    llm_provider: Literal["openai", "huggingface", "ollama"] = "huggingface"
-    llm_model: str = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+    llm_provider: Literal["openai", "huggingface", "ollama"] = "ollama"
+    llm_model: str = "llama3"
     llm_temperature: float = 0.0
     ollama_base_url: str = "http://localhost:11434"
 
