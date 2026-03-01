@@ -1,8 +1,8 @@
-# FinAgentX v0.1.0 – Local-First Safe-Point Release
+# FinAgentX v1.0.0 – Local-First Safe-Point Release
 
 > **Date:** 2026-03-01  
 > **Branch merged:** `externalize-storage` → `main`  
-> **Tag:** `v0.1.0`
+> **Tag:** `v1.0.0`
 
 ---
 
