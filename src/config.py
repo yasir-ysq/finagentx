@@ -32,6 +32,26 @@ class Settings(BaseSettings):
     database_url: str | None = None  # Override; if None, computed from components
     redis_url: str
 
+    # --- Storage ---------------------------------------------------
+    storage_backend: Literal["local", "s3", "gcs", "azure"] = "local"
+    # Local
+    storage_local_dir: str = str(Path.home() / ".finagentx" / "uploads")
+    # AWS S3
+    storage_s3_bucket: str = ""
+    storage_s3_prefix: str = ""
+    storage_s3_region: str | None = None
+    # Google Cloud Storage
+    storage_gcs_bucket: str = ""
+    storage_gcs_prefix: str = ""
+    # Azure Blob Storage
+    storage_azure_connection_string: str = ""
+    storage_azure_container: str = ""
+    storage_azure_prefix: str = ""
+
+    # --- FAISS Index -----------------------------------------------
+    faiss_index_dir: str = str(Path.home() / ".finagentx" / "faiss_index")
+
+    # --- Embeddings / LLM ------------------------------------------
     embedding_provider: Literal["openai", "huggingface"] = "huggingface"
     embedding_model: str = "all-MiniLM-L6-v2"
     llm_provider: Literal["openai", "huggingface", "ollama"] = "ollama"

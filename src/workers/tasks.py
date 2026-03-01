@@ -18,9 +18,9 @@ from langchain_core.documents import Document
 import PyPDF2
 import pandas as pd
 
-logger = get_logger(__name__)
+from storage import get_storage
 
-UPLOAD_DIR = Path("data/uploads")
+logger = get_logger(__name__)
 
 
 def load_text_from_pdf(file_path: str) -> str:
@@ -188,16 +188,17 @@ def delete_documents_from_db(filename: str) -> dict:
         db.close()
 
 
-def delete_file_from_disk(filename: str) -> dict:
-    file_path = UPLOAD_DIR / filename
+def delete_file_from_storage(filename: str) -> dict:
+    storage = get_storage()
+    path = storage.get_path(filename)
     try:
-        if file_path.exists():
-            file_path.unlink()
-            return {"file": "deleted", "path": str(file_path)}
-        return {"file": "missing", "path": str(file_path)}
+        deleted = storage.delete(filename)
+        if deleted:
+            return {"file": "deleted", "path": path}
+        return {"file": "missing", "path": path}
     except Exception as exc:
-        logger.error("file_delete_failed: %s %s", file_path, exc)
-        return {"file": "error", "path": str(file_path), "error": str(exc)}
+        logger.error("file_delete_failed: %s %s", path, exc)
+        return {"file": "error", "path": path, "error": str(exc)}
 
 
 def process_file_for_embedding_impl(file_path: str, filename: str) -> dict:
@@ -263,7 +264,7 @@ def process_file_for_embedding(self, file_path: str, filename: str) -> dict:
 def delete_by_filename(self, filename: str) -> dict:
     try:
         faiss_result = delete_documents_from_faiss(filename)
-        file_result = delete_file_from_disk(filename)
+        file_result = delete_file_from_storage(filename)
         db_result = delete_documents_from_db(filename)
 
         return {

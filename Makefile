@@ -29,7 +29,7 @@ help:
 	@echo "  up-flower      Run full local stack (Redis + Postgres checks + migrations + API + worker + flower)"
 	@echo "  down           Stop API/worker/flower and attempt to stop Redis/Postgres (brew services)"
 	@echo "  inspect-index  Show FAISS index summary (vector count, filenames, chunk previews)"
-	@echo "  jupyter        Start Jupyter notebook server"
+	@echo "  start-jupyter  Start Jupyter notebook server"
 	@echo "  stop-jupyter   Stop Jupyter notebook server"
 	@echo "  run-notebook   Execute explore_index.ipynb and save output in-place (pass nb=<path> to override)"
 

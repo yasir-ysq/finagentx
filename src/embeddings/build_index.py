@@ -9,40 +9,62 @@ import PyPDF2
 import pandas as pd
 
 from logging_config import get_logger
+from storage import get_storage
 
 logger = get_logger(__name__)
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-
-def load_text_from_pdf(file_path):
+def load_text_from_pdf(file_or_path):
+    """Accept a file path (str/Path) or a file-like object."""
     text = ""
-    with open(file_path, "rb") as f:
-        reader = PyPDF2.PdfReader(f)
+    if isinstance(file_or_path, (str, Path)):
+        fh = open(file_or_path, "rb")
+        should_close = True
+    else:
+        fh = file_or_path
+        should_close = False
+    try:
+        reader = PyPDF2.PdfReader(fh)
         for page in reader.pages:
             text += page.extract_text() + "\n"
+    finally:
+        if should_close:
+            fh.close()
     return text
 
-def load_text_from_csv(file_path):
-    df = pd.read_csv(file_path)
+def load_text_from_csv(file_or_path):
+    """Accept a file path (str/Path) or a file-like object."""
+    df = pd.read_csv(file_or_path)
     return df.to_string()
 
 def load_documents():
+    """Load all documents from configured storage backend."""
+    storage = get_storage()
     docs = []
-    for folder in ["bank", "paystubs", "bills", "other"]:
-        path = DATA_DIR / folder
-        for file in path.glob("*"):
-            text = ""
-            if file.suffix.lower() == ".pdf":
-                text = load_text_from_pdf(file)
-            elif file.suffix.lower() == ".csv":
-                text = load_text_from_csv(file)
-            else:
-                try:
-                    text = file.read_text()
-                except:
-                    continue
-            if text.strip():
-                docs.append(Document(page_content=text, metadata={"source": str(file)}))
+    for filename in storage.list_files():
+        try:
+            data = storage.read(filename)
+        except Exception:
+            logger.warning("skipping unreadable file: %s", filename)
+            continue
+
+        text = ""
+        lower = filename.lower()
+        if lower.endswith(".pdf"):
+            import io
+            text = load_text_from_pdf(io.BytesIO(data))
+        elif lower.endswith(".csv"):
+            import io
+            text = load_text_from_csv(io.BytesIO(data))
+        else:
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                logger.warning("skipping non-text file: %s", filename)
+                continue
+
+        if text.strip():
+            source = storage.get_path(filename)
+            docs.append(Document(page_content=text, metadata={"source": source}))
     return docs
 
 def build_faiss_index():
@@ -53,7 +75,7 @@ def build_faiss_index():
     embeddings = get_embeddings()
     vector_store = FAISS.from_documents(split_docs, embeddings)
     
-    INDEX_PATH.mkdir(exist_ok=True)
+    INDEX_PATH.mkdir(parents=True, exist_ok=True)
     vector_store.save_local(str(INDEX_PATH))
 
 if __name__ == "__main__":
