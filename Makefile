@@ -1,4 +1,4 @@
-.PHONY: help install db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp api worker flower dev dev-flower up up-flower down check-redis check-postgres stop-api restart-api inspect-index jupyter stop-jupyter run-notebook
+.PHONY: help install db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp api worker flower dev dev-flower up up-flower down check-redis check-postgres stop-api restart-api inspect-index jupyter stop-jupyter run-notebook docker-build docker-up docker-up-flower docker-down docker-logs docker-ps docker-clean docker-shell
 
 # Common shell setup
 SHELL := /bin/bash
@@ -32,6 +32,16 @@ help:
 	@echo "  start-jupyter  Start Jupyter notebook server"
 	@echo "  stop-jupyter   Stop Jupyter notebook server"
 	@echo "  run-notebook   Execute explore_index.ipynb and save output in-place (pass nb=<path> to override)"
+	@echo ""
+	@echo "Docker:"
+	@echo "  docker-build     Build Docker images"
+	@echo "  docker-up        Start all services (Postgres, Redis, API, Worker)"
+	@echo "  docker-up-flower Start all services + Flower monitoring"
+	@echo "  docker-down      Stop and remove all containers"
+	@echo "  docker-logs      Tail logs from all services (pass s=<service> for one)"
+	@echo "  docker-ps        Show running containers"
+	@echo "  docker-clean     Stop containers, remove volumes and images"
+	@echo "  docker-shell     Open a shell in the API container"
 
 install:
 	uv sync
@@ -170,3 +180,38 @@ run-notebook:
 	echo "Executing $$NB ..."; \
 	uv run jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=120 --inplace "$$NB"; \
 	echo "✅ $$NB executed successfully."'
+
+# ════════════════════════════════════════════════════════════
+# Docker targets
+# ════════════════════════════════════════════════════════════
+
+docker-env:
+	@if [ ! -f .env.docker ]; then \
+		echo "Creating .env.docker from .env.docker.example …"; \
+		cp .env.docker.example .env.docker; \
+	fi
+
+docker-build: docker-env
+	docker compose build
+
+docker-up: docker-env
+	docker compose up -d --build
+
+docker-up-flower: docker-env
+	docker compose --profile flower up -d --build
+
+docker-down:
+	docker compose --profile flower down
+
+docker-logs:
+	docker compose logs -f $(s)
+
+docker-ps:
+	docker compose ps -a
+
+docker-clean:
+	docker compose --profile flower down -v --rmi local
+
+docker-shell:
+	docker compose exec api /bin/sh
+

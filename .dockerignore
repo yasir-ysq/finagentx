@@ -1,0 +1,55 @@
+# ============================================================
+# FinAgentX – Docker ignore
+# ============================================================
+
+# Version control
+.git
+.gitignore
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.eggs
+dist
+build
+
+# Virtual environments
+.venv
+venv
+env
+
+# IDE / Editor
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment files (we use .env.docker explicitly)
+.env
+.env.local
+
+# Data (mounted as volumes instead)
+data/
+
+# Notebooks / dev-only
+notebooks/
+*.ipynb
+
+# Tests
+tests/
+
+# Documentation
+*.md
+!README.md
+
+# Misc
+Makefile
+docker-compose*.yml
+.dockerignore
