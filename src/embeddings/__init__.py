@@ -10,7 +10,7 @@ from logging_config import get_logger
 
 logger = get_logger(__name__)
 
-INDEX_PATH = Path(__file__).resolve().parent / "faiss_index"
+INDEX_PATH = Path(settings.faiss_index_dir)
 
 SUPPORTED_EMBEDDING_PROVIDERS = ("openai", "huggingface")
 SUPPORTED_LLM_PROVIDERS = ("openai", "huggingface", "ollama")

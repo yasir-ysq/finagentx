@@ -1,5 +1,4 @@
 import os
-import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -13,14 +12,12 @@ from embeddings.retriever import INDEX_PATH as FAISS_INDEX_PATH
 from embeddings.retriever import retrieve_with_source
 from file_types import ALLOWED_EXTENSIONS
 from logging_config import get_logger
+from storage import get_storage
 from workers.tasks import delete_by_filename, process_file_for_embedding, replace_document
 
 logger = get_logger(__name__)
 
 router = APIRouter()
-
-UPLOAD_DIR = Path("data/uploads")
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class SearchRequest(BaseModel):
@@ -38,9 +35,9 @@ async def create_document(file: UploadFile = File(...)):
             detail=f"File type '{file_ext}' not allowed. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}",
         )
 
-    file_path = UPLOAD_DIR / file.filename
+    storage = get_storage()
 
-    if file_path.exists():
+    if storage.exists(file.filename):
         raise HTTPException(
             status_code=409,
             detail=f"File '{file.filename}' already exists. Use PUT /api/v1/documents/{file.filename} to replace.",
@@ -59,13 +56,14 @@ async def create_document(file: UploadFile = File(...)):
         )
 
     try:
-        with file_path.open("wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        stored_path = storage.save(file.filename, file.file)
     except Exception as e:
         logger.error("file_save_failed: %s", e)
         raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
     finally:
         file.file.close()
+
+    file_path = stored_path
 
     db = SessionLocal()
     try:
@@ -153,16 +151,17 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
             detail=f"File '{filename}' is not indexed. Use POST /api/v1/documents to add it first.",
         )
 
-    file_path = UPLOAD_DIR / filename
+    storage = get_storage()
 
     try:
-        with file_path.open("wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        stored_path = storage.save(filename, file.file)
     except Exception as e:
         logger.error("replacement_file_save_failed: %s", e)
         raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
     finally:
         file.file.close()
+
+    file_path = stored_path
 
     task = replace_document.delay(str(file_path), filename)
 
