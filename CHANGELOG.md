@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.1.0] – 2026-03-01
+## [1.0.0] – 2026-03-01
 
 > **Safe-point release.**  
 > Full local stack running end-to-end **without Docker**. Runs on macOS/Linux with Postgres and Redis
@@ -89,5 +89,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[0.1.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v0.1.0
-[Unreleased]: https://github.com/yasir-ysq/finagentx/compare/v0.1.0...HEAD
+[1.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v1.0.0
+[Unreleased]: https://github.com/yasir-ysq/finagentx/compare/v1.0.0...HEAD

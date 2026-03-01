@@ -10,7 +10,7 @@ from api.routes import documents, rag, tasks
 app = FastAPI(
     title="FinAgentX API",
     description="API for FinAgentX financial agent",
-    version="0.1.0",
+    version="1.0.0",
 )
 
 
