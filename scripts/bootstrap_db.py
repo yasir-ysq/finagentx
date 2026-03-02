@@ -12,7 +12,7 @@ The script is idempotent — safe to run multiple times.
 
 Usage
 -----
-  # Local developer setup (defaults)
+  # Local developer setup (defaults — connects to Dockerised Postgres)
   uv run python scripts/bootstrap_db.py
 
   # Stage / Prod (override via env vars)
@@ -31,25 +31,47 @@ Environment variables
                          Maps to database name: finagentx_<env>
                          Accepted values: developer, stage, prod  (default: developer)
 
-  PG_SUPERUSER           PostgreSQL superuser used to create the user/db (default: current OS user)
-  PG_SUPERUSER_PASSWORD  Password for the superuser (default: empty string — works with
-                         local peer/trust auth)
+  PG_SUPERUSER           PostgreSQL superuser used to create the user/db
+                         (default: finagentx_app_user — matches docker-compose.yml)
+  PG_SUPERUSER_PASSWORD  Password for the superuser (reads PG_SUPERUSER_PASSWORD_FILE first)
   PG_HOST                PostgreSQL host (default: localhost)
   PG_PORT                PostgreSQL port (default: 5432)
 
   APP_DB_USER            Application-level DB user to create (default: finagentx_app_user)
-  APP_DB_PASSWORD        Password for the app user (default: finagentx_app_pwd)
+  APP_DB_PASSWORD        Password for the app user (reads APP_DB_PASSWORD_FILE first)
+
+Secrets
+-------
+  Passwords can be supplied via file-based secrets (Docker secrets convention).
+  Set e.g. PG_SUPERUSER_PASSWORD_FILE=./secrets/pg_password.txt and the value
+  will be read from that file.  Falls back to the plain env var if *_FILE is
+  not set.
 """
 
 from __future__ import annotations
 
-import getpass
 import os
 import sys
+from pathlib import Path
 
 import psycopg2
 from psycopg2 import sql
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
+
+
+# ---------------------------------------------------------------------------
+# Secret-file helper (same convention as Docker / cloud secret mounts)
+# ---------------------------------------------------------------------------
+
+def _secret(env_var: str, default: str = "") -> str:
+    """Read *env_var* checking ``{env_var}_FILE`` first (Docker secrets)."""
+    file_path = os.getenv(f"{env_var}_FILE")
+    if file_path:
+        p = Path(file_path)
+        if p.is_file():
+            return p.read_text().strip()
+    return os.getenv(env_var, default)
+
 
 # ---------------------------------------------------------------------------
 # Configuration (all overridable via environment variables)
@@ -62,13 +84,13 @@ if FINAGENTX_ENV not in VALID_ENVS:
     print(f"ERROR: FINAGENTX_ENV must be one of {VALID_ENVS}, got '{FINAGENTX_ENV}'")
     sys.exit(1)
 
-PG_SUPERUSER = os.getenv("PG_SUPERUSER") or getpass.getuser()
-PG_SUPERUSER_PASSWORD = os.getenv("PG_SUPERUSER_PASSWORD", "")
+PG_SUPERUSER = os.getenv("PG_SUPERUSER", "finagentx_app_user")
+PG_SUPERUSER_PASSWORD = _secret("PG_SUPERUSER_PASSWORD")
 PG_HOST = os.getenv("PG_HOST", "localhost")
 PG_PORT = os.getenv("PG_PORT", "5432")
 
 APP_DB_USER = os.getenv("APP_DB_USER", "finagentx_app_user")
-APP_DB_PASSWORD = os.getenv("APP_DB_PASSWORD", "finagentx_app_pwd")
+APP_DB_PASSWORD = _secret("APP_DB_PASSWORD")
 
 DB_NAME = f"finagentx_{FINAGENTX_ENV}"
 SCHEMA_NAME = "finagentx"

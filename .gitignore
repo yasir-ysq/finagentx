@@ -17,7 +17,9 @@ ENV/
 # Environment variables
 .env
 .env.local
-.env.docker
+
+# Secrets (file-based, created by `make init-secrets`)
+secrets/
 
 # Distribution / packaging
 dist/

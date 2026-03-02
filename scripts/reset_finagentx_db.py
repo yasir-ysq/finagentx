@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
-import getpass
 import os
 import sys
+from pathlib import Path
 
 import psycopg2
 from psycopg2 import sql
@@ -13,8 +13,17 @@ from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 
 
 def _env(name: str, default: str) -> str:
-    v = os.getenv(name, default)
-    return v
+    return os.getenv(name, default)
+
+
+def _secret(env_var: str, default: str = "") -> str:
+    """Read *env_var* checking ``{env_var}_FILE`` first (Docker secrets)."""
+    file_path = os.getenv(f"{env_var}_FILE")
+    if file_path:
+        p = Path(file_path)
+        if p.is_file():
+            return p.read_text().strip()
+    return os.getenv(env_var, default)
 
 
 def _connect_as_superuser(dbname: str, host: str, port: str, user: str, password: str):
@@ -48,8 +57,8 @@ def reset(yes: bool, confirm: str | None, no_prompt: bool) -> None:
         )
         sys.exit(1)
 
-    pg_superuser = os.getenv("PG_SUPERUSER") or getpass.getuser()
-    pg_superuser_password = _env("PG_SUPERUSER_PASSWORD", "")
+    pg_superuser = os.getenv("PG_SUPERUSER", "finagentx_app_user")
+    pg_superuser_password = _secret("PG_SUPERUSER_PASSWORD")
     pg_host = _env("PG_HOST", "localhost")
     pg_port = _env("PG_PORT", "5432")
 

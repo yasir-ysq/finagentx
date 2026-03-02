@@ -7,7 +7,7 @@
 # ============================================================
 
 # --------------- builder stage ---------------
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 
 # Install uv (fast Python package manager)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
@@ -21,7 +21,7 @@ COPY pyproject.toml uv.lock* ./
 RUN uv sync --no-dev --frozen || uv sync --no-dev
 
 # --------------- runtime stage ---------------
-FROM python:3.12-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 # System deps needed at runtime:
 #   - libpq5: psycopg2-binary needs libpq at runtime

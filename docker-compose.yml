@@ -2,26 +2,32 @@
 # FinAgentX – Docker Compose
 # ============================================================
 # Services:
-#   - postgres : PostgreSQL 16 database
-#   - redis    : Redis 7 (Celery broker + result backend)
+#   - postgres : PostgreSQL 18 database
+#   - redis    : Redis 8 (Celery broker + result backend)
 #   - api      : FastAPI application (uvicorn)
 #   - worker   : Celery worker
 #   - flower   : Celery monitoring UI
+#
+# Secrets are stored in ./secrets/ (gitignored) and mounted at
+# /run/secrets/ inside each container.  Run `make init-secrets`
+# to create the directory from secrets.example/.
 # ============================================================
 
 services:
   # ── PostgreSQL ────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-finagentx_app_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finagentx_app_pwd}
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
       POSTGRES_DB: ${POSTGRES_DB:-finagentx_developer}
     ports:
       - "${PG_PORT_PUBLISH:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    secrets:
+      - pg_password
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finagentx_app_user} -d ${POSTGRES_DB:-finagentx_developer}"]
       interval: 5s
@@ -30,7 +36,7 @@ services:
 
   # ── Redis ─────────────────────────────────────────────────
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     ports:
       - "${REDIS_PORT_PUBLISH:-6379}:6379"
@@ -53,19 +59,24 @@ services:
     ports:
       - "${API_PORT_PUBLISH:-8000}:8000"
     env_file:
-      - .env.docker
+      - .env
     environment:
-      # These override .env.docker to wire services together inside Docker
+      # These override .env to wire services together inside Docker
       PG_HOST: postgres
       PG_PORT: "5432"
+      APP_DB_USER: ${POSTGRES_USER:-finagentx_app_user}
+      APP_DB_PASSWORD_FILE: /run/secrets/pg_password
+      OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
       REDIS_URL: redis://redis:6379/0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-finagentx_app_user}:${POSTGRES_PASSWORD:-finagentx_app_pwd}@postgres:5432/${POSTGRES_DB:-finagentx_developer}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
       RUN_MIGRATIONS: "true"
     volumes:
       - uploads:/app/data/uploads
       - faiss_index:/app/data/faiss_index
+    secrets:
+      - pg_password
+      - openai_api_key
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,17 +97,22 @@ services:
     command: ["celery", "-A", "workers.celery_app", "worker", "--loglevel=info", "--pool=prefork"]
     restart: unless-stopped
     env_file:
-      - .env.docker
+      - .env
     environment:
       PG_HOST: postgres
       PG_PORT: "5432"
+      APP_DB_USER: ${POSTGRES_USER:-finagentx_app_user}
+      APP_DB_PASSWORD_FILE: /run/secrets/pg_password
+      OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
       REDIS_URL: redis://redis:6379/0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-finagentx_app_user}:${POSTGRES_PASSWORD:-finagentx_app_pwd}@postgres:5432/${POSTGRES_DB:-finagentx_developer}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
     volumes:
       - uploads:/app/data/uploads
       - faiss_index:/app/data/faiss_index
+    secrets:
+      - pg_password
+      - openai_api_key
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,15 +129,27 @@ services:
     ports:
       - "${FLOWER_PORT_PUBLISH:-5555}:5555"
     env_file:
-      - .env.docker
+      - .env
     environment:
       REDIS_URL: redis://redis:6379/0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-finagentx_app_user}:${POSTGRES_PASSWORD:-finagentx_app_pwd}@postgres:5432/${POSTGRES_DB:-finagentx_developer}
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      APP_DB_USER: ${POSTGRES_USER:-finagentx_app_user}
+      APP_DB_PASSWORD_FILE: /run/secrets/pg_password
+    secrets:
+      - pg_password
     depends_on:
       redis:
         condition: service_healthy
     profiles:
       - flower
+
+# ── Secrets (file-based, works locally and in cloud) ───────
+secrets:
+  pg_password:
+    file: ./secrets/pg_password.txt
+  openai_api_key:
+    file: ./secrets/openai_api_key.txt
 
 volumes:
   pgdata:

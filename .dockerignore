@@ -31,7 +31,7 @@ env
 .DS_Store
 Thumbs.db
 
-# Environment files (we use .env.docker explicitly)
+# Environment files (loaded by Docker Compose, not needed inside the image)
 .env
 .env.local
 

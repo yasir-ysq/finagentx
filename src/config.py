@@ -1,20 +1,48 @@
 # Configurations (paths, API keys, model settings)
 
+import os
 from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+# ---------------------------------------------------------------------------
+# Secret-file helper (Docker secrets / cloud secret-manager convention)
+# ---------------------------------------------------------------------------
+
+def read_secret(env_var: str, default: str = "") -> str:
+    """Read a secret value, checking ``{env_var}_FILE`` first.
+
+    Resolution order:
+      1. If the env var ``{env_var}_FILE`` is set **and** the path exists,
+         read the file contents (stripped).
+      2. Otherwise fall back to the env var ``{env_var}`` itself.
+      3. If neither is set, return *default*.
+
+    This follows the convention used by the official Docker images (e.g.
+    ``POSTGRES_PASSWORD_FILE``) and works identically in local dev, Docker
+    Compose, and cloud-managed secret mounts.
+    """
+    file_path = os.getenv(f"{env_var}_FILE")
+    if file_path:
+        p = Path(file_path)
+        if p.is_file():
+            return p.read_text().strip()
+    return os.getenv(env_var, default)
 
 
 class Settings(BaseSettings):
     """Centralised application settings.
 
     Values are read from environment variables first, then from the .env file.
-    Script-only variables (PG_SUPERUSER, APP_DB_USER, …) are intentionally
-    omitted — those are consumed directly by the bootstrap scripts.
+    Secrets support the ``*_FILE`` convention: set e.g.
+    ``APP_DB_PASSWORD_FILE=/run/secrets/pg_password`` and the value will be
+    read from that file automatically (Docker secrets / cloud secret mounts).
     """
 
     model_config = SettingsConfigDict(
@@ -28,9 +56,13 @@ class Settings(BaseSettings):
     pg_host: str = "localhost"
     pg_port: int = 5432
     app_db_user: str = "finagentx_app_user"
-    app_db_password: str = "finagentx_app_pwd"
+    app_db_password: str = ""
     database_url: str | None = None  # Override; if None, computed from components
     redis_url: str
+
+    # Secret-file paths (set by Docker Compose secrets or cloud mounts)
+    app_db_password_file: str | None = None
+    openai_api_key_file: str | None = None
 
     # --- Storage ---------------------------------------------------
     storage_backend: Literal["local", "s3", "gcs", "azure"] = "local"
@@ -58,6 +90,24 @@ class Settings(BaseSettings):
     llm_model: str = "llama3"
     llm_temperature: float = 0.0
     ollama_base_url: str = "http://localhost:11434"
+    openai_api_key: str = ""
+
+    # -----------------------------------------------------------------
+    # Resolve *_FILE secrets after all fields are populated
+    # -----------------------------------------------------------------
+    @model_validator(mode="after")
+    def _resolve_file_secrets(self) -> "Settings":
+        """Read secrets from ``*_FILE`` paths when set (Docker secrets)."""
+        _file_fields = {
+            "app_db_password": "app_db_password_file",
+            "openai_api_key": "openai_api_key_file",
+        }
+        for value_field, file_field in _file_fields.items():
+            file_path = getattr(self, file_field, None)
+            if file_path and Path(file_path).is_file():
+                secret = Path(file_path).read_text().strip()
+                object.__setattr__(self, value_field, secret)
+        return self
 
     @cached_property
     def effective_database_url(self) -> str:

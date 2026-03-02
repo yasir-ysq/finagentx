@@ -55,49 +55,42 @@ source .venv/bin/activate
 
 Alternatively, you can skip activation and use `uv run <command>` to execute commands within the environment.
 
-### 3. Configure API Credentials
+### 3. Configure Environment & Secrets
 
-Create a `.env` file in the project root to manage your secrets:
+The application runs entirely in Docker. Configuration is split into two pieces:
+
+| What | Where | Committed? |
+|------|-------|-----------|
+| Non-secret settings | `.env` (loaded by Docker Compose) | No (`.env.example` is committed) |
+| Passwords / API keys | `secrets/*.txt` (Docker Compose secrets) | No (`secrets.example/` is committed) |
 
 ```bash
-cp .env.example .env  # If .env.example exists, otherwise create manually
+# Create both from their templates (idempotent)
+make env            # .env.example  → .env
+make init-secrets   # secrets.example/ → secrets/
 ```
 
-Then add your API keys:
+Then edit:
+* `.env` — set `FINAGENTX_ENV`, `OLLAMA_BASE_URL`, etc.
+* `secrets/pg_password.txt` — Postgres app-user password
+* `secrets/openai_api_key.txt` — OpenAI API key
 
-```bash
-OPENAI_API_KEY=your_openai_key_here
-SERPER_API_KEY=your_serper_key_here
-LANGCHAIN_TRACING_V2=true
-LANGCHAIN_API_KEY=your_langchain_key_here
+Passwords are **never** stored in `.env`. The app and the Postgres container both
+read them from files mounted at `/run/secrets/` using the `*_FILE` convention.
 
-# Postgres (local)
-# Use a username/password instead of relying on peer/trust auth.
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/finagentx
-
-# Redis (local)
-REDIS_URL=redis://localhost:6379/0
-```
-
-> **Note (local vs stage/prod):** In local development, the `Makefile` targets (`make api`, `make worker`, `make up`) load environment variables by sourcing `.env` in a shell. If you use shell-style variable expansion like `${APP_DB_USER}` inside `DATABASE_URL`, it will only be expanded in that case.
->
-> In stage/prod, do **not** rely on `.env` file parsing or interpolation. DevOps should set `DATABASE_URL` directly in the runtime environment (Kubernetes/ECS/systemd/etc.).
-
-> **Important:** Never commit your `.env` file to version control. It should already be in `.gitignore`.
+> **Important:** Never commit `.env` or `secrets/` to version control. Both are in `.gitignore`.
 
 ### 4. Verify Your Setup
 
-Confirm everything is working correctly:
+Start the full stack and confirm everything is healthy:
 
 ```bash
-# Check Python version (should be 3.12.x)
-uv run python --version
-
-# Run the agent to verify installation
-uv run python -m finagentx.main
+make up          # builds images and starts all services
+make ps          # confirm containers are running
+make logs s=api  # tail API logs to check for errors
 ```
 
-If both commands run without errors, you're ready to start developing!
+Open http://localhost:8000/health — you should get a `200 OK` response.
 
 ### 5. Importing FastAPI Endpoints into Postman (Using URL)
 
@@ -194,20 +187,24 @@ The project exposes a REST API built with **FastAPI** for interacting with the a
 
 ### Running the API Server
 
-Start the development server with hot-reload:
+The API runs inside Docker. Start the full stack:
 
 ```bash
-uv run uvicorn src.api.main:app --reload
+make up
 ```
 
-The server will start at `http://localhost:8000`.
+The server will be available at `http://localhost:8000`.
 
-### Stopping the API Server
-
-Press `Ctrl+C` in the terminal where the server is running. If running as a background process:
+### Stopping the Services
 
 ```bash
-pkill -f uvicorn
+make down
+```
+
+### Restarting After Code Changes
+
+```bash
+make restart   # rebuilds images and restarts all services
 ```
 
 ### API Documentation
@@ -287,85 +284,17 @@ Tasks currently in use:
 
 ### Prerequisites
 
-- **Redis server** must be installed and running locally (default: `localhost:6379`)
-  ```bash
-  # macOS (Homebrew)
-  brew install redis
-  brew services start redis
+All infrastructure runs in Docker — no local installation of Redis or PostgreSQL is required.
 
-  # Or run directly in foreground (Ctrl+C to stop)
-  redis-server
+```bash
+make up   # starts Postgres, Redis, API, and Worker
+```
 
-  # Or run via Docker
-  docker run --rm -p 6379:6379 redis:7
-  ```
+- **Redis** and **PostgreSQL** are defined as services in `docker-compose.yml` and start automatically.
+- Secrets (passwords, API keys) are mounted from `secrets/` via Docker Compose secrets.
+- The API container's entrypoint runs Alembic migrations before starting.
 
-- Set `REDIS_URL` environment variable if using a different Redis instance:
-  ```bash
-  export REDIS_URL=redis://your-redis-host:6379/0
-  ```
-
-- **PostgreSQL** must be installed and running locally (default: `localhost:5432`). Follow these steps so the app user is created before the database and owns it from the start:
-  1. **Install and start PostgreSQL (pick one):**
-      ```bash
-      # macOS (Homebrew)
-      brew update
-      brew install postgresql
-      brew services start postgresql
-      ```
-
-      ```bash
-      # Docker (ephemeral local dev)
-      docker run --rm -p 5432:5432 \
-        -e POSTGRES_PASSWORD=postgres \
-        postgres:16
-      ```
-
-  2. **Bootstrap the database and app user (idempotent — safe to re-run):**
-
-      The bootstrap script (`scripts/bootstrap_db.py`) connects as a PG superuser and creates:
-      - The application user (`finagentx_app_user`)
-      - The environment-specific database (`finagentx_developer`, `finagentx_stage`, or `finagentx_prod`)
-      - Schema-level privileges so the app user can manage tables/sequences
-
-      ```bash
-      # Ensure your .env has the bootstrap variables (see .env.example),
-      # then run:
-      make db-bootstrap
-      ```
-
-      The script reads these env vars (all have sensible defaults for local dev):
-
-      | Variable | Default | Description |
-      |----------|---------|-------------|
-      | `FINAGENTX_ENV` | `developer` | Suffix for DB name: `finagentx_<env>` (`developer`, `stage`, `prod`) |
-      | `PG_SUPERUSER` | `postgres` | PG superuser to connect as |
-      | `PG_SUPERUSER_PASSWORD` | *(empty)* | Superuser password (empty works with local trust auth) |
-      | `PG_HOST` | `localhost` | PostgreSQL host |
-      | `PG_PORT` | `5432` | PostgreSQL port |
-      | `APP_DB_USER` | `finagentx_app_user` | App-level DB user to create |
-      | `APP_DB_PASSWORD` | `finagentx_app_pwd` | Password for the app user |
-
-      **Stage / Prod example** (platform team):
-      ```bash
-      FINAGENTX_ENV=stage \
-      PG_SUPERUSER=postgres \
-      PG_SUPERUSER_PASSWORD=<superuser-secret> \
-      PG_HOST=my-rds-host.aws.com \
-      APP_DB_PASSWORD=<strong-app-password> \
-        uv run python scripts/bootstrap_db.py
-      ```
-
-      > **Note:** The bootstrap script handles infrastructure-level concerns (creating the
-      > database, the application user, and granting privileges) that must happen *before*
-      > Alembic can connect.  After bootstrapping, use Alembic for all schema changes.
-
-  3. **Configure the connection string (store in `.env`):**
-      ```bash
-      DATABASE_URL=postgresql://finagentx_app_user:finagentx_app_pwd@localhost:5432/finagentx_developer
-      ```
-
-      > For stage/prod deployments, set `DATABASE_URL` directly in the runtime environment rather than relying on `.env` file interpolation.
+> **First-time setup:** Run `make db-bootstrap` once (after `make up`) to create the application database user and database. See the **Database Bootstrap** section below.
 
 ### Database Migrations (Alembic)
 
@@ -400,7 +329,7 @@ When you run migrations on a brand-new database, the following tables are create
 | `make db-check` | Verify models are in sync with the DB (no pending changes) |
 | `make db-stamp` | Stamp the DB at head without running migrations |
 
-> **Tip:** `make up` and `make up-flower` automatically run `make db-migrate` before starting the API and worker, so your local DB is always up to date.
+> **Tip:** The API container's entrypoint automatically runs `alembic upgrade head` on startup, so your database is always up to date. The `make db-*` targets use one-off containers for ad-hoc database operations.
 
 #### Typical Developer Workflow
 
@@ -446,62 +375,29 @@ This writes the current head revision into the `alembic_version` table without e
 
 ### Starting the Celery Worker
 
-Run the worker in a separate terminal:
-
-```bash
-uv run celery -A src.workers.celery_app worker --loglevel=info
-```
-
-### Local Development vs Stage/Prod (Managed)
-
-In local development, you typically run the processes manually in separate terminals (Redis, Celery worker, and FastAPI).
-
-In stage/prod, the Celery worker should run as a managed long-running process (it must always be running to process queued tasks). Common approaches:
-
-- **Docker Compose**
-  - Run `api`, `redis`, and a separate `worker` service running the Celery command.
-- **Kubernetes**
-  - Deploy a separate worker Deployment for Celery (scale independently from the API).
-- **systemd / supervisor** on VMs
-  - Configure a service that runs the Celery command and restarts on failure.
-
-Regardless of environment, keep these configuration points consistent:
-
-- `REDIS_URL` must point to the same Redis instance for API + worker.
-- `DATABASE_URL` must point to the same PostgreSQL instance for API + worker.
-- `OPENAI_API_KEY` must be available to the worker (embedding generation and FAISS load).
+The Celery worker runs as a separate Docker service (`worker`) and starts automatically with `make up`.
 
 ### Running the Full Stack
 
-You need three processes running:
-
-1. **Redis** (message broker)
-2. **Celery worker** (background task processor)
-3. **FastAPI server** (API)
-
-```bash
-# Terminal 1: Redis
-redis-server
-
-# Terminal 2: Celery worker
-uv run celery -A src.workers.celery_app worker --loglevel=info
-
-# Terminal 3: FastAPI
-uv run uvicorn src.api.main:app --reload
-```
-
-If you prefer a single command for local development, use:
+A single command brings up Postgres, Redis, the API, and the Celery worker:
 
 ```bash
 make up
 ```
 
-### Monitoring with Flower
-
-Flower provides a real-time web UI for monitoring Celery tasks and workers:
+To include Flower (Celery monitoring UI):
 
 ```bash
-uv run celery -A src.workers.celery_app flower
+make up-flower
+```
+
+### Monitoring with Flower
+
+Flower provides a real-time web UI for monitoring Celery tasks and workers.
+Start the stack with the `flower` profile:
+
+```bash
+make up-flower
 ```
 
 Open http://localhost:5555 to view:
@@ -660,7 +556,9 @@ uv run pytest
 | Dependencies out of sync | `rm -rf .venv && uv sync` |
 | Import errors after pulling | `uv sync` |
 | Wrong Python version | Ensure Python 3.12+ is installed, then `uv sync` |
-| `.env` not loading | Verify `.env` is in project root and properly formatted |
+| `.env` not loading | Verify `.env` is in project root; run `make env` to create from template |
+| Containers won't start | `make logs` to check errors; `make clean` then `make up` to rebuild |
+| DB connection refused | `make ps` to confirm postgres is healthy; check `secrets/pg_password.txt` |
 | Permission denied (macOS/Linux) | `chmod +x .venv/bin/activate` |
 
 ### Useful Commands
