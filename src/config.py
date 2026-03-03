@@ -53,7 +53,7 @@ class Settings(BaseSettings):
 
     finagentx_env: str
     log_level: str = "INFO"
-    pg_host: str = "localhost"
+    pg_host: str = "postgres"
     pg_port: int = 5432
     app_db_user: str = "finagentx_app_user"
     app_db_password: str = ""
@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     # --- Storage ---------------------------------------------------
     storage_backend: Literal["local", "s3", "gcs", "azure"] = "local"
     # Local
-    storage_local_dir: str = str(Path.home() / ".finagentx" / "uploads")
+    storage_local_dir: str = "/app/data/uploads"
     # AWS S3
     storage_s3_bucket: str = ""
     storage_s3_prefix: str = ""
@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     storage_azure_prefix: str = ""
 
     # --- FAISS Index -----------------------------------------------
-    faiss_index_dir: str = str(Path.home() / ".finagentx" / "faiss_index")
+    faiss_index_dir: str = "/app/data/faiss_index"
 
     # --- Embeddings / LLM ------------------------------------------
     embedding_provider: Literal["openai", "huggingface"] = "huggingface"
@@ -89,7 +89,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["openai", "huggingface", "ollama"] = "ollama"
     llm_model: str = "llama3"
     llm_temperature: float = 0.0
-    ollama_base_url: str = "http://localhost:11434"
+    ollama_base_url: str = "http://host.docker.internal:11434"
     openai_api_key: str = ""
 
     # -----------------------------------------------------------------

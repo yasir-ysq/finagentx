@@ -13,8 +13,8 @@ help:
 	@echo ""
 	@echo "Setup"
 	@echo "  install        Install Python dependencies locally via uv (IDE support)"
-	@echo "  init-secrets   Create secrets/ from secrets.example/ (idempotent)"
-	@echo "  env            Create .env from .env.example if missing"
+	@echo "  init-secrets   Check that secrets/ exists (fail otherwise)"
+	@echo "  env            Check that .env exists (fail otherwise)"
 	@echo ""
 	@echo "Docker"
 	@echo "  build          Build Docker images"
@@ -46,20 +46,18 @@ install:
 
 init-secrets:
 	@if [ ! -d secrets ]; then \
-		echo "Creating secrets/ from secrets.example/ …"; \
-		cp -r secrets.example secrets; \
-		echo "Done. Edit files in secrets/ to set real values."; \
-	else \
-		echo "secrets/ already exists — skipping."; \
+		echo "ERROR: secrets/ directory not found."; \
+		echo "Copy secrets.example/ to secrets/ and fill in real values:"; \
+		echo "  cp -r secrets.example secrets"; \
+		exit 1; \
 	fi
 
 env:
 	@if [ ! -f .env ]; then \
-		echo "Creating .env from .env.example …"; \
-		cp .env.example .env; \
-		echo "Done. Edit .env to customise your settings."; \
-	else \
-		echo ".env already exists — skipping."; \
+		echo "ERROR: .env file not found."; \
+		echo "Copy .env.example to .env and fill in real values:"; \
+		echo "  cp .env.example .env"; \
+		exit 1; \
 	fi
 
 # ── Docker ────────────────────────────────────────────────

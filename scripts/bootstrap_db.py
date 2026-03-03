@@ -12,8 +12,8 @@ The script is idempotent — safe to run multiple times.
 
 Usage
 -----
-  # Local developer setup (defaults — connects to Dockerised Postgres)
-  uv run python scripts/bootstrap_db.py
+  # Developer setup (runs inside the API container via Makefile)
+  make db-bootstrap
 
   # Stage / Prod (override via env vars)
   FINAGENTX_ENV=stage \
@@ -23,7 +23,7 @@ Usage
   PG_PORT=5432 \
   APP_DB_USER=finagentx_app_user \
   APP_DB_PASSWORD=<secret> \
-    uv run python scripts/bootstrap_db.py
+    python scripts/bootstrap_db.py
 
 Environment variables
 ---------------------
@@ -34,7 +34,7 @@ Environment variables
   PG_SUPERUSER           PostgreSQL superuser used to create the user/db
                          (default: finagentx_app_user — matches docker-compose.yml)
   PG_SUPERUSER_PASSWORD  Password for the superuser (reads PG_SUPERUSER_PASSWORD_FILE first)
-  PG_HOST                PostgreSQL host (default: localhost)
+  PG_HOST                PostgreSQL host (default: postgres — Docker service name)
   PG_PORT                PostgreSQL port (default: 5432)
 
   APP_DB_USER            Application-level DB user to create (default: finagentx_app_user)
@@ -86,7 +86,7 @@ if FINAGENTX_ENV not in VALID_ENVS:
 
 PG_SUPERUSER = os.getenv("PG_SUPERUSER", "finagentx_app_user")
 PG_SUPERUSER_PASSWORD = _secret("PG_SUPERUSER_PASSWORD")
-PG_HOST = os.getenv("PG_HOST", "localhost")
+PG_HOST = os.getenv("PG_HOST", "postgres")
 PG_PORT = os.getenv("PG_PORT", "5432")
 
 APP_DB_USER = os.getenv("APP_DB_USER", "finagentx_app_user")
@@ -221,7 +221,7 @@ def bootstrap() -> None:
     print(f"       PG_PORT={PG_PORT}")
     print(f"       FINAGENTX_ENV={FINAGENTX_ENV}")
     print(f"     (DATABASE_URL is computed automatically from these)")
-    print(f"  2. Run Alembic migrations:  uv run alembic upgrade head")
+    print(f"  2. Run Alembic migrations:  make db-migrate")
     print()
 
 

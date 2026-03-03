@@ -24,8 +24,6 @@ in `secrets/` with real values.
 - **Application code** reads `*_FILE` environment variables (e.g.
   `APP_DB_PASSWORD_FILE=/run/secrets/pg_password`) and loads the secret from
   the file at that path.
-- **Local non-Docker dev** (`make up`) sets `*_FILE` env vars pointing to
-  `./secrets/<file>` via the `.env` file.
 - **Cloud environments** (AWS ECS, GCP Cloud Run, Azure Container Apps) mount
   secrets from their native secret managers at the same `/run/secrets/` paths.
 

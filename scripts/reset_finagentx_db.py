@@ -59,10 +59,10 @@ def reset(yes: bool, confirm: str | None, no_prompt: bool) -> None:
 
     pg_superuser = os.getenv("PG_SUPERUSER", "finagentx_app_user")
     pg_superuser_password = _secret("PG_SUPERUSER_PASSWORD")
-    pg_host = _env("PG_HOST", "localhost")
+    pg_host = _env("PG_HOST", "postgres")
     pg_port = _env("PG_PORT", "5432")
 
-    if pg_host not in {"localhost", "127.0.0.1", "::1"}:
+    if pg_host not in {"localhost", "127.0.0.1", "::1", "postgres"}:
         print(
             "ERROR: Refusing to run reset against a non-local Postgres host. "
             f"PG_HOST is '{pg_host}'."

@@ -449,9 +449,10 @@ The project uses a **dual storage approach** for RAG (Retrieval-Augmented Genera
 
 ### PostgreSQL Relational Database
 - **Purpose**: Stores document metadata and plain text content
-- **Tables**:
-  - `document_metadata`: Stores file info (filename, path, type, chunk count, timestamps)
-  - `document_chunks`: Stores the actual text content of each chunk with `document_id` and `chunk_index`
+- **Connecting to Postgres running in Docker**:
+    ```bash
+      docker exec -it finagentx-postgres-1 psql -U finagentx_app_user -d finagentx_developer
+    ```
 
 ### Linking FAISS and PostgreSQL
 Each chunk stored in FAISS includes `document_id` and `chunk_index` in its metadata. This allows retrieval functions to:
