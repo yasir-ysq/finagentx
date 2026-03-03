@@ -7,8 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from db.database import SessionLocal
-from db.models import DocumentMetadata, DocumentStatus
-from embeddings.retriever import INDEX_PATH as FAISS_INDEX_PATH
+from db.models import DocumentChunk, DocumentMetadata, DocumentStatus
 from embeddings.retriever import retrieve_with_source
 from file_types import ALLOWED_EXTENSIONS
 from logging_config import get_logger
@@ -37,23 +36,25 @@ async def create_document(file: UploadFile = File(...)):
 
     storage = get_storage()
 
-    if storage.exists(file.filename):
-        raise HTTPException(
-            status_code=409,
-            detail=f"File '{file.filename}' already exists. Use PUT /api/v1/documents/{file.filename} to replace.",
-        )
-
     db = SessionLocal()
     try:
-        indexed = db.query(DocumentMetadata.id).filter(DocumentMetadata.filename == file.filename).first() is not None
+        existing = db.query(DocumentMetadata).filter(DocumentMetadata.filename == file.filename).first()
+        if existing and existing.status == DocumentStatus.READY:
+            raise HTTPException(
+                status_code=409,
+                detail=f"File '{file.filename}' is already indexed. Use PUT /api/v1/documents/{file.filename} to replace.",
+            )
+        if existing and existing.status != DocumentStatus.READY:
+            logger.info("cleaning_up_stale_document: %s (status=%s)", file.filename, existing.status)
+            db.query(DocumentChunk).filter(DocumentChunk.document_id == existing.id).delete(synchronize_session=False)
+            db.delete(existing)
+            db.commit()
     finally:
         db.close()
 
-    if indexed:
-        raise HTTPException(
-            status_code=409,
-            detail=f"File '{file.filename}' is already indexed. Use PUT /api/v1/documents/{file.filename} to replace.",
-        )
+    if storage.exists(file.filename):
+        logger.info("removing_orphan_file: %s", file.filename)
+        storage.delete(file.filename)
 
     try:
         stored_path = storage.save(file.filename, file.file)
@@ -139,18 +140,6 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
             detail=f"File type '{file_ext}' not allowed. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}",
         )
 
-    db = SessionLocal()
-    try:
-        indexed = db.query(DocumentMetadata.id).filter(DocumentMetadata.filename == filename).first() is not None
-    finally:
-        db.close()
-
-    if not indexed:
-        raise HTTPException(
-            status_code=404,
-            detail=f"File '{filename}' is not indexed. Use POST /api/v1/documents to add it first.",
-        )
-
     storage = get_storage()
 
     try:
@@ -171,9 +160,19 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
         if doc:
             doc.celery_task_id = task.id
             doc.status = DocumentStatus.REPLACING
+            doc.file_path = str(file_path)
             doc.last_error = None
             doc.updated_at = datetime.utcnow()
-            db.commit()
+        else:
+            doc = DocumentMetadata(
+                filename=filename,
+                file_path=str(file_path),
+                file_type=file_ext.lstrip("."),
+                status=DocumentStatus.REPLACING,
+                celery_task_id=task.id,
+            )
+            db.add(doc)
+        db.commit()
     finally:
         db.close()
 
@@ -261,8 +260,17 @@ async def search_documents(request: SearchRequest):
     if not request.query.strip():
         raise HTTPException(status_code=400, detail="query must be a non-empty string")
 
-    if not FAISS_INDEX_PATH.exists():
-        return {"query": request.query, "top_k": request.top_k, "results": []}
+    try:
+        results = retrieve_with_source(request.query, k=request.top_k)
+    except FileNotFoundError:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "query": request.query,
+                "top_k": request.top_k,
+                "results": [],
+                "message": "No documents have been indexed yet. Please upload and process at least one document before searching.",
+            },
+        )
 
-    results = retrieve_with_source(request.query, k=request.top_k)
     return {"query": request.query, "top_k": request.top_k, "results": results}

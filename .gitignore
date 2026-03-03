@@ -18,6 +18,9 @@ ENV/
 .env
 .env.local
 
+# Secrets (file-based, created by `make init-secrets`)
+secrets/
+
 # Distribution / packaging
 dist/
 build/

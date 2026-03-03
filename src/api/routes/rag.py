@@ -37,8 +37,8 @@ async def rag_query(request: RAGQueryRequest):
         )
     except FileNotFoundError:
         raise HTTPException(
-            status_code=503,
-            detail="FAISS index not found. Run the index build step first.",
+            status_code=404,
+            detail="No documents have been indexed yet. Please upload and process at least one document before querying.",
         )
     except Exception:
         logger.exception("RAG query failed for: %s", request.query)
