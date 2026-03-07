@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0] – 2026-03-07
+
+> **Full Dockerisation release.**  
+> The entire stack (FastAPI, Celery worker, PostgreSQL, Redis, Flower) now runs in Docker
+> containers via Docker Compose. Secrets are file-based (Docker secrets), health checks are
+> wired throughout, and the Makefile has been rewritten for a Docker-native workflow.
+
+### Added
+
+#### Docker Compose Stack (`docker-compose.yml`)
+- Five-service stack: `postgres` (18-alpine), `redis` (8-alpine), `api`, `worker`, `flower`.
+- Health checks on every service with `depends_on` conditions.
+- Named volumes (`pgdata`, `redisdata`, `uploads`, `faiss_index`) for data persistence.
+- Configurable published ports via env vars (`PG_PORT_PUBLISH`, `API_PORT_PUBLISH`, etc.).
+
+#### Dockerfile & Entrypoint (`Dockerfile`, `docker/entrypoint.sh`)
+- Multi-purpose image shared by `api`, `worker`, and `flower` services.
+- Entrypoint runs Alembic migrations on API startup when `RUN_MIGRATIONS=true`.
+
+#### Docker Secrets (`secrets.example/`)
+- File-based secrets for `pg_password` and `openai_api_key`, mounted at `/run/secrets/`.
+- `secrets.example/` directory with README for first-time setup.
+- `make init-secrets` target to bootstrap the secrets directory.
+
+#### `.dockerignore`
+- Excludes `.git`, `data/`, `.venv`, notebooks, etc. from Docker build context.
+
+#### File-Based Secret Resolution (`src/config.py`)
+- `@model_validator` (`_resolve_file_secrets`) reads `APP_DB_PASSWORD_FILE` and `OPENAI_API_KEY_FILE` from Docker secret paths.
+- `openai_api_key` field added to `Settings`.
+
+#### FAISS Index Guard (`src/embeddings/retriever.py`)
+- `_ensure_index_exists()` raises `FileNotFoundError` when the index directory is missing or empty.
+
+### Changed
+
+#### Makefile – Docker-Native Workflow
+- All targets now proxy through Docker Compose (`make build`, `make up`, `make down`, `make logs`, `make ps`, `make clean`, `make env`, `make init-secrets`).
+- Removed bare-metal targets: `check-redis`, `check-postgres`, `dev`, `dev-flower`, `api`, `stop-api`, `restart-api`, `worker`, `flower`, `start-jupyter`, `stop-jupyter`, `run-notebook`.
+
+#### Configuration Defaults (`src/config.py`)
+- `storage_local_dir` → `/app/data/uploads`.
+- `faiss_index_dir` → `/app/data/faiss_index`.
+- `ollama_base_url` → `http://host.docker.internal:11434`.
+
+#### `.env.example` & `developer.md`
+- Rewritten for Docker-first workflow with updated setup, troubleshooting, and commands.
+
+### Fixed
+- FAISS empty-directory checks in `tasks.py` (`delete_documents_from_faiss`, `process_file_for_embedding_impl`) now use `INDEX_PATH.exists() and any(INDEX_PATH.iterdir())`.
+- Removed redundant pre-existence DB check in `replace_document` (race-condition fix).
+- Document search endpoint refinements in `documents.py`.
+- Bootstrap and reset scripts updated for Docker compatibility.
+
+---
+
 ## [1.0.0] – 2026-03-01
 
 > **Safe-point release.**  
@@ -89,5 +145,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+[2.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v2.0.0
 [1.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v1.0.0
-[Unreleased]: https://github.com/yasir-ysq/finagentx/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/yasir-ysq/finagentx/compare/v2.0.0...HEAD
