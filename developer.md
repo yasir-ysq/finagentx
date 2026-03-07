@@ -229,7 +229,11 @@ Once the server is running, interactive API documentation is available at:
 ### Example: Upload a File
 
 ```bash
-curl -X POST "http://localhost:8000/api/v1/documents" \
+# Get a token first (see OAuth2 section below)
+TOKEN=$(make token 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+
+curl -X POST "http://localhost/api/v1/documents" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: multipart/form-data" \
   -F "file=@/path/to/your/file.pdf"
 ```
@@ -239,7 +243,8 @@ Uploaded files are stored in `data/uploads/`. The upload endpoint returns a `tas
 ### Example: Search Documents
 
 ```bash
-curl -X POST "http://localhost:8000/api/v1/documents/search" \
+curl -X POST "http://localhost/api/v1/documents/search" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"query":"credit card payment","top_k":5}'
 ```
@@ -249,6 +254,105 @@ If the FAISS index has not been created yet, the endpoint returns an empty resul
 ```json
 {"query":"credit card payment","top_k":5,"results":[]}
 ```
+
+---
+
+## 🔐 OAuth2 / Keycloak Authentication
+
+All `/api/v1/*` endpoints require a valid **OAuth2 Bearer token**. The authentication
+stack uses three components working together:
+
+| Component | Role | Port |
+|-----------|------|------|
+| **Keycloak** | Identity provider – issues JWT access tokens | `8080` |
+| **Traefik** | Reverse proxy – routes traffic, applies auth middleware | `80` (HTTP), `8081` (dashboard) |
+| **OAuth2 Proxy** | Forward-auth – validates Bearer tokens against Keycloak | `4180` (internal) |
+
+### Architecture
+
+```
+Client → Traefik (:80)
+           │
+           ├── ForwardAuth ──→ OAuth2 Proxy (:4180) ──→ Keycloak JWKS
+           │                        ✓ / ✗
+           └── (if ✓) ──────→ FastAPI API (:8000)
+                                   │
+                                   └── JWT claim validation (defense-in-depth)
+```
+
+### Getting an Access Token
+
+The `finagentx-api` client is configured for the **client-credentials grant** (machine-to-machine):
+
+```bash
+# Using the Makefile helper:
+make token
+
+# Or manually via curl:
+curl -s -X POST "http://localhost:8080/realms/finagentx/protocol/openid-connect/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=client_credentials" \
+  -d "client_id=finagentx-api" \
+  -d "client_secret=change-me-in-production"
+```
+
+The response contains an `access_token` (JWT) that you include in API requests:
+
+```json
+{
+  "access_token": "eyJhbGciOiJSUzI1NiIs...",
+  "expires_in": 300,
+  "token_type": "Bearer"
+}
+```
+
+### Calling Protected Endpoints
+
+Pass the token in the `Authorization` header:
+
+```bash
+TOKEN="eyJhbGciOiJSUzI1NiIs..."
+
+# Via Traefik (recommended – full auth chain):
+curl -H "Authorization: Bearer $TOKEN" http://localhost/api/v1/documents/search \
+  -H "Content-Type: application/json" \
+  -d '{"query":"expenses","top_k":5}'
+
+# Direct to API (bypasses Traefik, FastAPI still validates JWT claims):
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/documents/search \
+  -H "Content-Type: application/json" \
+  -d '{"query":"expenses","top_k":5}'
+```
+
+### Keycloak Admin Console
+
+Access the Keycloak admin UI at http://localhost:8080 with the credentials from `.env`:
+
+- **Username:** `admin` (default `KC_ADMIN_USER`)
+- **Password:** `admin` (default `KC_ADMIN_PASSWORD`)
+
+From here you can manage realms, clients, roles, and users.
+
+### Disabling Auth for Local Development
+
+Set `OAUTH2_ENABLED=false` in `.env` to disable JWT validation inside FastAPI.
+Note that if you also want to bypass Traefik, access the API directly on port 8000.
+
+### Configuration Reference
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OAUTH2_ENABLED` | `true` | Enable/disable JWT validation in FastAPI |
+| `KEYCLOAK_URL` | `http://keycloak:8080` | Internal Keycloak URL |
+| `KEYCLOAK_REALM` | `finagentx` | Keycloak realm name |
+| `KC_ADMIN_USER` | `admin` | Keycloak admin username |
+| `KC_ADMIN_PASSWORD` | `admin` | Keycloak admin password |
+| `OAUTH2_CLIENT_ID` | `finagentx-api` | OAuth2 client ID |
+| `OAUTH2_CLIENT_SECRET` | `change-me-in-production` | OAuth2 client secret |
+| `OAUTH2_COOKIE_SECRET` | *(base64 string)* | Cookie secret for OAuth2 Proxy |
+| `KC_PORT_PUBLISH` | `8080` | Published Keycloak port |
+| `TRAEFIK_HTTP_PORT` | `80` | Published Traefik HTTP port |
+| `TRAEFIK_DASH_PORT` | `8081` | Published Traefik dashboard port |
 
 ---
 
