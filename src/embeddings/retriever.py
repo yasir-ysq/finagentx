@@ -14,7 +14,17 @@ from logging_config import get_logger
 logger = get_logger(__name__)
 
 
+def _ensure_index_exists() -> None:
+    """Raise FileNotFoundError when the FAISS index is missing or empty."""
+    if not INDEX_PATH.exists() or not any(INDEX_PATH.iterdir()):
+        raise FileNotFoundError(
+            f"FAISS index not found at {INDEX_PATH}. "
+            "Please upload and process at least one document before searching."
+        )
+
+
 def get_retriever(k=5):
+    _ensure_index_exists()
     embeddings = get_embeddings()
     vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
     return vector_store.as_retriever(search_kwargs={"k": k})
@@ -30,6 +40,7 @@ def retrieve_with_source(query: str, k: int = 5) -> List[Dict[str, Any]]:
         - metadata: Combined metadata (filename, source, document_id, chunk_index)
         - score: Similarity score from FAISS
     """
+    _ensure_index_exists()
     embeddings = get_embeddings()
     vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
     

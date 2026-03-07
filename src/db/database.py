@@ -26,8 +26,8 @@ def run_migrations():
 
     This is intended for use in application startup scripts or entrypoints
     where running ``alembic upgrade head`` as a shell command is inconvenient
-    (e.g. inside a Docker ENTRYPOINT).  For normal development, prefer the
-    CLI: ``uv run alembic upgrade head``.
+    (e.g. inside a Docker ENTRYPOINT).  For normal development, prefer
+    ``make db-migrate``.
     """
     from alembic import command
     from alembic.config import Config

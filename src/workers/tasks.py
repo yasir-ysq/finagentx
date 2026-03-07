@@ -114,7 +114,7 @@ def save_document_chunks(file_path: str, filename: str, split_docs: list[Documen
 
 def delete_documents_from_faiss(filename: str) -> dict:
     embeddings = get_embeddings()
-    if not INDEX_PATH.exists():
+    if not INDEX_PATH.exists() or not any(INDEX_PATH.iterdir()):
         return {"faiss": "missing_index", "vectors_deleted": 0}
 
     vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
@@ -218,7 +218,7 @@ def process_file_for_embedding_impl(file_path: str, filename: str) -> dict:
 
     embeddings = get_embeddings()
 
-    if INDEX_PATH.exists():
+    if INDEX_PATH.exists() and any(INDEX_PATH.iterdir()):
         vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
         vector_store.add_documents(split_docs)
     else:
@@ -285,17 +285,6 @@ def delete_by_filename(self, filename: str) -> dict:
 def replace_document(self, file_path: str, filename: str) -> dict:
     try:
         update_document_status(filename, DocumentStatus.REPLACING)
-
-        db = SessionLocal()
-        try:
-            exists = db.query(DocumentMetadata.id).filter(DocumentMetadata.filename == filename).first() is not None
-        finally:
-            db.close()
-
-        if not exists:
-            raise ValueError(
-                f"Cannot replace '{filename}' because it is not indexed. Use POST /api/v1/documents to add it first."
-            )
 
         faiss_result = delete_documents_from_faiss(filename)
         delete_chunks_from_db(filename)
