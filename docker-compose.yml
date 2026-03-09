@@ -2,11 +2,14 @@
 # FinAgentX – Docker Compose
 # ============================================================
 # Services:
-#   - postgres : PostgreSQL 18 database
-#   - redis    : Redis 8 (Celery broker + result backend)
-#   - api      : FastAPI application (uvicorn)
-#   - worker   : Celery worker
-#   - flower   : Celery monitoring UI
+#   - postgres    : PostgreSQL 18 database
+#   - redis       : Redis 8 (Celery broker + result backend)
+#   - keycloak    : Keycloak identity provider (OAuth2 / OIDC)
+#   - traefik     : Reverse proxy with forward-auth middleware
+#   - oauth2-proxy: Validates Bearer tokens against Keycloak
+#   - api         : FastAPI application (uvicorn)
+#   - worker      : Celery worker
+#   - flower      : Celery monitoring UI
 #
 # Secrets are stored in ./secrets/ (gitignored) and mounted at
 # /run/secrets/ inside each container.  Run `make init-secrets`
@@ -19,17 +22,17 @@ services:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-finagentx_app_user}
+      POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
-      POSTGRES_DB: ${POSTGRES_DB:-finagentx_developer}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "${PG_PORT_PUBLISH:-5432}:5432"
+      - "${PG_PORT_PUBLISH}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     secrets:
       - pg_password
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finagentx_app_user} -d ${POSTGRES_DB:-finagentx_developer}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -39,7 +42,7 @@ services:
     image: redis:8-alpine
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT_PUBLISH:-6379}:6379"
+      - "${REDIS_PORT_PUBLISH}:6379"
     volumes:
       - redisdata:/data
     healthcheck:
@@ -47,6 +50,92 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # ── Keycloak (Identity Provider) ─────────────────────────
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.0
+    # Keycloak doesn't support *_FILE; read the secret file via shell
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        export KC_BOOTSTRAP_ADMIN_PASSWORD=$$(cat /run/secrets/kc_admin_password)
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER}
+      KC_HTTP_PORT: ${KC_HTTP_PORT}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "${KC_PORT_PUBLISH}:${KC_HTTP_PORT}"
+    volumes:
+      - ./keycloak/finagentx-realm.json:/opt/keycloak/data/import/finagentx-realm.json:ro
+      - kcdata:/opt/keycloak/data
+    secrets:
+      - kc_admin_password
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # ── Traefik (Reverse Proxy) ──────────────────────────────
+  traefik:
+    image: traefik:v3.2
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${TRAEFIK_HTTP_PORT}:80"              # Public entrypoint
+      - "${TRAEFIK_DASH_PORT}:8080"            # Dashboard (dev only)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik/traefik.yml:/traefik.yml:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  # ── OAuth2 Proxy (token validation) ─────────────────────
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.7.1-alpine
+    restart: unless-stopped
+    env_file:
+      - .env
+    # OAuth2-Proxy doesn't support *_FILE; read secrets via shell
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        exec /bin/oauth2-proxy \
+          --http-address=0.0.0.0:4180 \
+          --reverse-proxy=true \
+          --provider=keycloak-oidc \
+          --provider-display-name=Keycloak \
+          --client-id=$${OAUTH2_CLIENT_ID} \
+          --client-secret=$$(cat /run/secrets/oauth2_client_secret) \
+          --oidc-issuer-url=$${KEYCLOAK_URL}/realms/$${KEYCLOAK_REALM} \
+          --redirect-url=$${OAUTH2_REDIRECT_URL} \
+          --skip-jwt-bearer-tokens=true \
+          --extra-jwt-issuers=$${KEYCLOAK_URL}/realms/$${KEYCLOAK_REALM}=$${OAUTH2_CLIENT_ID},$${KEYCLOAK_EXTERNAL_URL}/realms/$${KEYCLOAK_REALM}=$${OAUTH2_CLIENT_ID} \
+          --cookie-secret=$$(cat /run/secrets/oauth2_cookie_secret) \
+          --cookie-secure=false \
+          --email-domain=* \
+          --scope=openid \
+          --skip-provider-button=true \
+          --upstream=static://202
+    expose:
+      - "4180"
+    secrets:
+      - oauth2_client_secret
+      - oauth2_cookie_secret
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      # ForwardAuth endpoint used by the 'oauth' middleware
+      - "traefik.http.services.oauth2-proxy.loadbalancer.server.port=4180"
 
   # ── FastAPI ───────────────────────────────────────────────
   api:
@@ -57,20 +146,20 @@ services:
     command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
     restart: unless-stopped
     ports:
-      - "${API_PORT_PUBLISH:-8000}:8000"
+      - "${API_PORT_PUBLISH}:8000"
     env_file:
       - .env
     environment:
-      # These override .env to wire services together inside Docker
       PG_HOST: postgres
       PG_PORT: "5432"
-      APP_DB_USER: ${POSTGRES_USER:-finagentx_app_user}
+      APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD_FILE: /run/secrets/pg_password
       OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: ${REDIS_URL}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
       RUN_MIGRATIONS: "true"
+      # Keycloak / OAuth2 values are picked up from .env via env_file
     volumes:
       - uploads:/app/data/uploads
       - faiss_index:/app/data/faiss_index
@@ -82,12 +171,30 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 15s
+    labels:
+      - "traefik.enable=true"
+      # Route all /api/* and /health requests to the API
+      - "traefik.http.routers.api.rule=PathPrefix(`/api`) || PathPrefix(`/health`)"
+      - "traefik.http.routers.api.entrypoints=web"
+      - "traefik.http.routers.api.middlewares=oauth-forward-auth"
+      - "traefik.http.services.api.loadbalancer.server.port=8000"
+      # ForwardAuth middleware – delegates to OAuth2 Proxy
+      - "traefik.http.middlewares.oauth-forward-auth.forwardauth.address=http://oauth2-proxy:4180/oauth2/auth"
+      - "traefik.http.middlewares.oauth-forward-auth.forwardauth.trustForwardHeader=true"
+      - "traefik.http.middlewares.oauth-forward-auth.forwardauth.authResponseHeaders=X-Auth-Request-User,X-Auth-Request-Email,Authorization"
+      # Health endpoint without auth (for monitoring)
+      - "traefik.http.routers.api-health.rule=Path(`/health`)"
+      - "traefik.http.routers.api-health.entrypoints=web"
+      - "traefik.http.routers.api-health.priority=200"
+      - "traefik.http.services.api-health.loadbalancer.server.port=8000"
 
   # ── Celery Worker ─────────────────────────────────────────
   worker:
@@ -101,10 +208,10 @@ services:
     environment:
       PG_HOST: postgres
       PG_PORT: "5432"
-      APP_DB_USER: ${POSTGRES_USER:-finagentx_app_user}
+      APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD_FILE: /run/secrets/pg_password
       OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: ${REDIS_URL}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
     volumes:
@@ -127,14 +234,14 @@ services:
     command: ["celery", "-A", "workers.celery_app", "flower", "--port=5555"]
     restart: unless-stopped
     ports:
-      - "${FLOWER_PORT_PUBLISH:-5555}:5555"
+      - "${FLOWER_PORT_PUBLISH}:5555"
     env_file:
       - .env
     environment:
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: ${REDIS_URL}
       PG_HOST: postgres
       PG_PORT: "5432"
-      APP_DB_USER: ${POSTGRES_USER:-finagentx_app_user}
+      APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD_FILE: /run/secrets/pg_password
     secrets:
       - pg_password
@@ -150,9 +257,16 @@ secrets:
     file: ./secrets/pg_password.txt
   openai_api_key:
     file: ./secrets/openai_api_key.txt
+  kc_admin_password:
+    file: ./secrets/kc_admin_password.txt
+  oauth2_client_secret:
+    file: ./secrets/oauth2_client_secret.txt
+  oauth2_cookie_secret:
+    file: ./secrets/oauth2_cookie_secret.txt
 
 volumes:
   pgdata:
   redisdata:
   uploads:
   faiss_index:
+  kcdata:

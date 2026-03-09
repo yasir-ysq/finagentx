@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.0.0] – 2026-03-07
+
+> **OAuth2 / Keycloak release.**  
+> All API endpoints are now secured with OAuth2 Bearer tokens.  Keycloak provides
+> identity / token issuance, Traefik acts as the reverse proxy, and OAuth2 Proxy
+> validates tokens via forward-auth middleware.  FastAPI also validates JWT claims
+> as defense-in-depth.
+
+### Added
+
+#### Keycloak Identity Provider (`keycloak/`, `docker-compose.yml`)
+- Keycloak 26.0 service with auto-imported realm (`finagentx-realm.json`).
+- Pre-configured `finagentx-api` client for client-credentials (M2M) grant.
+- `api-access` realm role mapped to the service account.
+
+#### Traefik Reverse Proxy (`traefik/`, `docker-compose.yml`)
+- Traefik v3.2 as the public entrypoint on port 80.
+- Docker provider discovers services via labels.
+- Dashboard exposed on port 8081 (dev only).
+
+#### OAuth2 Proxy (`docker-compose.yml`)
+- `oauth2-proxy` v7.7.1 configured as a Keycloak OIDC forward-auth validator.
+- `--skip-jwt-bearer-tokens` for M2M / API-only token validation.
+- `--extra-jwt-issuers` accepts tokens issued by both internal and external Keycloak URLs.
+
+#### ForwardAuth Middleware (Traefik labels on `api` service)
+- `oauth-forward-auth` middleware delegates token validation to OAuth2 Proxy.
+- `/health` endpoint excluded from auth via a higher-priority Traefik router.
+
+#### FastAPI JWT Validation (`src/api/auth.py`)
+- `require_oauth2_token` dependency validates Bearer JWT claims (iss, exp) inside FastAPI.
+- JWKS endpoint fetched from Keycloak for future cryptographic verification.
+- Bypass mode when `OAUTH2_ENABLED=false` (local dev without Keycloak).
+
+#### Configuration (`src/config.py`, `.env.example`)
+- New settings: `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `OAUTH2_ENABLED`.
+- New env vars: `KC_ADMIN_USER`, `KC_ADMIN_PASSWORD`, `OAUTH2_CLIENT_ID`, `OAUTH2_CLIENT_SECRET`, `OAUTH2_COOKIE_SECRET`.
+
+#### Makefile
+- `make token` — fetch an access token from Keycloak using the client-credentials grant.
+
+### Changed
+- All `/api/v1/*` routes now require a valid OAuth2 Bearer token.
+- API service in `docker-compose.yml` now depends on Keycloak and carries Traefik labels.
+- `httpx` added to `pyproject.toml` dependencies.
+- FastAPI app version bumped to 2.0.0.
+
+---
+
 ## [2.0.0] – 2026-03-07
 
 > **Full Dockerisation release.**  
@@ -52,7 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `faiss_index_dir` → `/app/data/faiss_index`.
 - `ollama_base_url` → `http://host.docker.internal:11434`.
 
-#### `.env.example` & `developer.md`
+#### `.env.example` & `docs/developer.md`
 - Rewritten for Docker-first workflow with updated setup, troubleshooting, and commands.
 
 ### Fixed
@@ -131,7 +180,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `src/api/routes/documents.py` – upload route now dispatches `process_document` Celery task instead of building the index inline.
 - `src/api/routes/tasks.py` – task status polling endpoint updated to match new Celery result schema.
-- `developer.md` – expanded significantly with local setup, Makefile reference, storage configuration, and run-book.
+- `docs/developer.md` – expanded significantly with local setup, Makefile reference, storage configuration, and run-book.
 
 ### Fixed
 - FAISS index and uploaded files are no longer stored inside the repository root; paths are now resolved from env vars.
@@ -145,6 +194,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+[3.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v3.0.0
 [2.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v2.0.0
 [1.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v1.0.0
-[Unreleased]: https://github.com/yasir-ysq/finagentx/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/yasir-ysq/finagentx/compare/v3.0.0...HEAD

@@ -89,8 +89,7 @@ The Makefile has been **rewritten** to route all commands through Docker Compose
 
 - Updated with Docker-oriented defaults and documentation for all new env vars.
 
-### Developer Guide (`developer.md`)
-
+### Developer Guide (`docs/developer.md`)
 - Rewritten for Docker-first workflow with updated setup instructions, troubleshooting table, and useful commands.
 
 ---
@@ -175,4 +174,4 @@ make up-flower
 
 ## Full Changelog
 
-See [CHANGELOG.md](./CHANGELOG.md) for the complete list of changes.
+See [CHANGELOG.md](../../CHANGELOG.md) for the complete list of changes.
