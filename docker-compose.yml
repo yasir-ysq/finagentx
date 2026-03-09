@@ -54,13 +54,17 @@ services:
   # ── Keycloak (Identity Provider) ─────────────────────────
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    command: ["start-dev", "--import-realm"]
+    # Keycloak doesn't support *_FILE; read the secret file via shell
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        export KC_BOOTSTRAP_ADMIN_PASSWORD=$$(cat /run/secrets/kc_admin_password)
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm
     restart: unless-stopped
     env_file:
       - .env
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
       KC_HTTP_PORT: ${KC_HTTP_PORT}
       KC_HEALTH_ENABLED: "true"
     ports:
@@ -68,8 +72,10 @@ services:
     volumes:
       - ./keycloak/finagentx-realm.json:/opt/keycloak/data/import/finagentx-realm.json:ro
       - kcdata:/opt/keycloak/data
+    secrets:
+      - kc_admin_password
     healthcheck:
-      test: ["CMD-SHELL", "{ echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n'; sleep 1; } | nc 127.0.0.1 ${KC_HTTP_PORT} | grep -q UP"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q UP"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -97,30 +103,32 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    # OAuth2-Proxy doesn't support *_FILE; read secrets via shell
+    entrypoint: ["/bin/sh", "-c"]
     command:
-      - --http-address=0.0.0.0:4180
-      - --reverse-proxy=true
-      # Keycloak OIDC provider
-      - --provider=keycloak-oidc
-      - --provider-display-name=Keycloak
-      - --client-id=${OAUTH2_CLIENT_ID}
-      - --client-secret=${OAUTH2_CLIENT_SECRET}
-      - --oidc-issuer-url=${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}
-      - --redirect-url=${OAUTH2_REDIRECT_URL}
-      # API / M2M mode: validate Bearer tokens, skip browser login
-      - --skip-jwt-bearer-tokens=true
-      - --extra-jwt-issuers=${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}=${OAUTH2_CLIENT_ID},${KEYCLOAK_EXTERNAL_URL}/realms/${KEYCLOAK_REALM}=${OAUTH2_CLIENT_ID}
-      # Cookie secret (32-byte base64, required even in API mode)
-      - --cookie-secret=${OAUTH2_COOKIE_SECRET}
-      - --cookie-secure=false
-      # Email / scope config
-      - --email-domain=*
-      - --scope=openid
-      - --skip-provider-button=true
-      # Upstream is not used (Traefik forward-auth mode), but required
-      - --upstream=static://202
+      - |
+        exec /bin/oauth2-proxy \
+          --http-address=0.0.0.0:4180 \
+          --reverse-proxy=true \
+          --provider=keycloak-oidc \
+          --provider-display-name=Keycloak \
+          --client-id=$${OAUTH2_CLIENT_ID} \
+          --client-secret=$$(cat /run/secrets/oauth2_client_secret) \
+          --oidc-issuer-url=$${KEYCLOAK_URL}/realms/$${KEYCLOAK_REALM} \
+          --redirect-url=$${OAUTH2_REDIRECT_URL} \
+          --skip-jwt-bearer-tokens=true \
+          --extra-jwt-issuers=$${KEYCLOAK_URL}/realms/$${KEYCLOAK_REALM}=$${OAUTH2_CLIENT_ID},$${KEYCLOAK_EXTERNAL_URL}/realms/$${KEYCLOAK_REALM}=$${OAUTH2_CLIENT_ID} \
+          --cookie-secret=$$(cat /run/secrets/oauth2_cookie_secret) \
+          --cookie-secure=false \
+          --email-domain=* \
+          --scope=openid \
+          --skip-provider-button=true \
+          --upstream=static://202
     expose:
       - "4180"
+    secrets:
+      - oauth2_client_secret
+      - oauth2_cookie_secret
     depends_on:
       keycloak:
         condition: service_healthy
@@ -249,6 +257,12 @@ secrets:
     file: ./secrets/pg_password.txt
   openai_api_key:
     file: ./secrets/openai_api_key.txt
+  kc_admin_password:
+    file: ./secrets/kc_admin_password.txt
+  oauth2_client_secret:
+    file: ./secrets/oauth2_client_secret.txt
+  oauth2_cookie_secret:
+    file: ./secrets/oauth2_cookie_secret.txt
 
 volumes:
   pgdata:
