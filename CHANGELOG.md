@@ -101,7 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `faiss_index_dir` → `/app/data/faiss_index`.
 - `ollama_base_url` → `http://host.docker.internal:11434`.
 
-#### `.env.example` & `developer.md`
+#### `.env.example` & `docs/developer.md`
 - Rewritten for Docker-first workflow with updated setup, troubleshooting, and commands.
 
 ### Fixed
@@ -180,7 +180,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `src/api/routes/documents.py` – upload route now dispatches `process_document` Celery task instead of building the index inline.
 - `src/api/routes/tasks.py` – task status polling endpoint updated to match new Celery result schema.
-- `developer.md` – expanded significantly with local setup, Makefile reference, storage configuration, and run-book.
+- `docs/developer.md` – expanded significantly with local setup, Makefile reference, storage configuration, and run-book.
 
 ### Fixed
 - FAISS index and uploaded files are no longer stored inside the repository root; paths are now resolved from env vars.
