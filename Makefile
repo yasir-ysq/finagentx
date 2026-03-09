@@ -124,13 +124,23 @@ inspect-index:
 
 # ── OAuth2 / Keycloak ─────────────────────────────────
 # Fetch an access token using the client-credentials grant.
-# All values are read from .env.
+# Reads client secret from secrets/oauth2_client_secret.txt (same as the app).
 -include .env
 export
 token:
+	@echo "Fetching token from: $(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token"
+	@echo "Client ID: $(OAUTH2_CLIENT_ID)"
+	@echo "Client Secret: $$(cat secrets/oauth2_client_secret.txt)"
+	@echo ""
+	@echo "Request:"
+	@echo "  POST $(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token"
+	@echo "  grant_type=client_credentials"
+	@echo "  client_id=$(OAUTH2_CLIENT_ID)"
+	@echo ""
+	@echo "Response:"
 	@curl -s -X POST \
 	  "$(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token" \
 	  -H "Content-Type: application/x-www-form-urlencoded" \
 	  -d "grant_type=client_credentials" \
 	  -d "client_id=$(OAUTH2_CLIENT_ID)" \
-	  -d "client_secret=$(OAUTH2_CLIENT_SECRET)" | python3 -m json.tool
+	  -d "client_secret=$$(cat secrets/oauth2_client_secret.txt)" | python3 -m json.tool

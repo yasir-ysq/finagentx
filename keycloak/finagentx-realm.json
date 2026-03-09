@@ -12,13 +12,13 @@
   },
   "clients": [
     {
-      "clientId": "finagentx-api",
+      "clientId": "finagentx-api-client",
       "name": "FinAgentX API Client",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
       "secret": "change-me-in-production",
       "serviceAccountsEnabled": true,
-      "standardFlowEnabled": false,
+      "standardFlowEnabled": false,               
       "directAccessGrantsEnabled": false,
       "publicClient": false,
       "protocol": "openid-connect",
