@@ -17,8 +17,11 @@ This guide outlines our standardized release process using a **Release Branch** 
 git checkout main
 git pull origin main
 
-git checkout -b release/v4.0.0
-git push -u origin release/v4.0.0
+# Create the release branch (e.g., v1.0.0)
+git checkout -b release/v1.0.0
+
+# Push to origin so the team can fetch it
+git push origin release/v1.0.0
 ```
 
 ---
