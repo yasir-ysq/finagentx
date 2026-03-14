@@ -3,7 +3,7 @@
 This guide outlines our standardized release process. It follows a "Release Branch" methodology to ensure that new features are isolated, tested, and synchronized with `main` before reaching Production.
 
 ## TL;DR
-This workflow utilizes a dedicated `release/v*` branch to isolate new features and ensure a stable environment for final testing. Before deployment, `main` is merged into the release branch to resolve any conflicts. Release documentation (`CHANGELOG.md`, `docs/release-notes/RELEASE_NOTES_v*.md`, version bump) is then finalized on the release branch, followed by a code freeze and the creation of a versioned tag. Once the tag is successfully deployed to Stage and Prod, the release branch is merged back into `main` to synchronize the project history.
+This workflow utilizes a dedicated `release/v*` branch to isolate new features and ensure a stable environment for final testing. PRs merged into the release branch automatically deploy to the **QA** environment for continuous testing. Before deployment, `main` is merged into the release branch to resolve any conflicts. Release documentation is finalized, followed by a code freeze and the creation of a versioned tag. The tag push automatically deploys to **Stage** for final verification. After Stage sign-off, the release branch is merged back into `main`, and a **GitHub Release** is published to trigger CI/CD deployment to **Production**.
 
 ---
 
@@ -40,6 +40,8 @@ git checkout -b feature/new-method
 Once a feature is complete, create a Pull Request (PR) in GitHub/GitLab to merge the feature/* branch into the release/v* branch.
 
 > **Note:** Do NOT merge directly into main during this phase.
+
+> **CI/CD:** Each merged PR into the release branch automatically triggers a deployment to the **QA** environment.
 
 ---
 ## Step 4: Final Sync with Main
@@ -84,7 +86,8 @@ Before the hard freeze, finalize all release documentation **on the release bran
 
 ---
 ## Step 7: Tagging
-Create a versioned static tag from the frozen release branch.
+Create a versioned static tag from the frozen release branch. Pushing the tag **automatically deploys to Stage** but does **not** deploy to Production.
+
 ```bash
 git checkout release/v1.0.0
 git tag -a v1.0.0 -m "Release version 1.0.0"
@@ -92,18 +95,14 @@ git push origin v1.0.0
 ```
 
 ---
-## Step 8: Deployment
+## Step 8: Stage Verification
 
-The created tag (v1.0.0) is the "Source of Truth" for deployment.
-
-1. Deploy the Tag to the Stage environment for final verification.
-
-2. Upon approval, deploy the Tag to the Production environment.
+The tag push triggers an automatic deployment to the **Stage** environment. Perform final verification and sign-off here.
 
 ---
 ## Step 9: Merge to Main
 
-After a successful Production deployment, merge the release branch back into main to ensure main contains all new features and bug fixes.
+After Stage verification passes, merge the release branch back into `main` so the codebase is synchronized **before** the Production release.
 
 1. Verify that `CHANGELOG.md` and `docs/release-notes/RELEASE_NOTES_v1.0.0.md` are present on the release branch (they should have been added in Step 5).
 
@@ -115,3 +114,31 @@ After a successful Production deployment, merge the release branch back into mai
 # Cleanup local branch
 git branch -d release/v1.0.0
 ```
+
+---
+## Step 10: Production Release
+
+Once all approvals are in place, go to **GitHub → Releases → Draft a new release**, select the `v1.0.0` tag, add a title and description (use `docs/release-notes/RELEASE_NOTES_v1.0.0.md`), and click **Publish release**. This triggers the CI/CD pipeline that deploys the tag to Production.
+
+---
+
+## CI/CD Trigger Summary
+
+| Trigger | Environment | Automatic? |
+|---|---|---|
+| PR merged into `release/v*` | **QA** | Yes |
+| Tag push (`v*`) | **Stage** | Yes |
+| GitHub Release published | **Production** | Yes (triggered from GitHub UI) |
+
+---
+
+## Hotfix: Bugs Found on Stage
+
+If a bug is discovered on Stage after the tag has been created, **do not modify the existing tag**. Tags are immutable. Instead, create a patch release:
+
+1. Branch from the tag:
+   ```bash
+   git checkout -b hotfix/v1.0.1 v1.0.0
+   ```
+2. Fix the bug and commit.
+3. Follow Steps 5–10 for the new patch version (`v1.0.1`): update changelog, create release notes, freeze, tag, verify on Stage, merge to `main`, publish GitHub Release.
