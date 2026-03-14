@@ -4,6 +4,7 @@ from logging_config import get_logger
 
 logger = get_logger(__name__)
 
+
 class SpendingReporter:
     def __init__(self):
         pass
@@ -13,7 +14,10 @@ class SpendingReporter:
         Generate a detailed spending report for the given month
         including categories, totals, and insights.
         """
-        query = f"Generate a detailed spending report for {month} with totals, categories, and any notable trends."
+        query = (
+            f"Generate a detailed spending report for {month} "
+            "with totals, categories, and any notable trends."
+        )
         answer = run_rag(query)
         return answer
 

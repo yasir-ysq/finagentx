@@ -4,6 +4,7 @@ from logging_config import get_logger
 
 logger = get_logger(__name__)
 
+
 class InvestmentTracker:
     def __init__(self):
         pass
@@ -13,7 +14,10 @@ class InvestmentTracker:
         Summarize all investment-related documents,
         including gains, losses, and portfolio status.
         """
-        query = "Summarize my current investment portfolio, including gains, losses, and overall status."
+        query = (
+            "Summarize my current investment portfolio, "
+            "including gains, losses, and overall status."
+        )
         answer = run_rag(query)
         return answer
 
@@ -21,7 +25,10 @@ class InvestmentTracker:
         """
         Generate a performance report for a given period.
         """
-        query = f"Provide an investment performance summary for {period}, including returns and changes."
+        query = (
+            f"Provide an investment performance summary for {period}, "
+            "including returns and changes."
+        )
         answer = run_rag(query)
         return answer
 

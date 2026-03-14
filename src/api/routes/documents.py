@@ -25,28 +25,40 @@ class SearchRequest(BaseModel):
 
 
 @router.post("/", status_code=202)
-async def create_document(file: UploadFile = File(...)):
+async def create_document(file: UploadFile = File(...)):  # noqa: B008
     file_ext = Path(file.filename).suffix.lower()
 
     if file_ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
-            detail=f"File type '{file_ext}' not allowed. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}",
+            detail=(
+                f"File type '{file_ext}' not allowed. "
+                f"Allowed types: {', '.join(ALLOWED_EXTENSIONS)}"
+            ),
         )
 
     storage = get_storage()
 
     db = SessionLocal()
     try:
-        existing = db.query(DocumentMetadata).filter(DocumentMetadata.filename == file.filename).first()
+        existing = (
+            db.query(DocumentMetadata).filter(DocumentMetadata.filename == file.filename).first()
+        )
         if existing and existing.status == DocumentStatus.READY:
             raise HTTPException(
                 status_code=409,
-                detail=f"File '{file.filename}' is already indexed. Use PUT /api/v1/documents/{file.filename} to replace.",
+                detail=(
+                    f"File '{file.filename}' is already indexed. "
+                    f"Use PUT /api/v1/documents/{file.filename} to replace."
+                ),
             )
         if existing and existing.status != DocumentStatus.READY:
-            logger.info("cleaning_up_stale_document: %s (status=%s)", file.filename, existing.status)
-            db.query(DocumentChunk).filter(DocumentChunk.document_id == existing.id).delete(synchronize_session=False)
+            logger.info(
+                "cleaning_up_stale_document: %s (status=%s)", file.filename, existing.status
+            )
+            db.query(DocumentChunk).filter(DocumentChunk.document_id == existing.id).delete(
+                synchronize_session=False
+            )
             db.delete(existing)
             db.commit()
     finally:
@@ -60,7 +72,7 @@ async def create_document(file: UploadFile = File(...)):
         stored_path = storage.save(file.filename, file.file)
     except Exception as e:
         logger.error("file_save_failed: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to save file: {e!s}") from e
     finally:
         file.file.close()
 
@@ -107,12 +119,13 @@ async def create_document(file: UploadFile = File(...)):
 
 
 @router.put("/{filename}", status_code=202)
-async def replace_existing_document(filename: str, file: UploadFile | None = File(None)):
+async def replace_existing_document(filename: str, file: UploadFile | None = File(None)):  # noqa: B008
     if not filename or not filename.strip():
         raise HTTPException(
             status_code=400,
             detail=(
-                "'filename' is required in the path parameter and a file is required in the request body as multipart form field 'file'. "
+                "'filename' is required in the path parameter and a file "
+                "is required in the request body as multipart form field 'file'. "
                 "The path filename must match the uploaded file name."
             ),
         )
@@ -120,16 +133,19 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
         raise HTTPException(
             status_code=400,
             detail=(
-                "No file provided. Send the file in the request body as multipart form field 'file'. "
-                "Also provide 'filename' in the path parameter; the path filename must match the uploaded file name."
+                "No file provided. Send the file in the request body "
+                "as multipart form field 'file'. Also provide 'filename' "
+                "in the path parameter; the path filename must match "
+                "the uploaded file name."
             ),
         )
     if file.filename != filename:
         raise HTTPException(
             status_code=400,
             detail=(
-                f"Filename in path ('{filename}') must match uploaded file name ('{file.filename}'). "
-                "Provide the same name in the path and in the uploaded file."
+                f"Filename in path ('{filename}') must match uploaded "
+                f"file name ('{file.filename}'). Provide the same name "
+                "in the path and in the uploaded file."
             ),
         )
 
@@ -137,7 +153,10 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
     if file_ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
-            detail=f"File type '{file_ext}' not allowed. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}",
+            detail=(
+                f"File type '{file_ext}' not allowed. "
+                f"Allowed types: {', '.join(ALLOWED_EXTENSIONS)}"
+            ),
         )
 
     storage = get_storage()
@@ -146,7 +165,7 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
         stored_path = storage.save(filename, file.file)
     except Exception as e:
         logger.error("replacement_file_save_failed: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to save file: {e!s}") from e
     finally:
         file.file.close()
 
@@ -269,7 +288,10 @@ async def search_documents(request: SearchRequest):
                 "query": request.query,
                 "top_k": request.top_k,
                 "results": [],
-                "message": "No documents have been indexed yet. Please upload and process at least one document before searching.",
+                "message": (
+                    "No documents have been indexed yet. "
+                    "Please upload and process at least one document before searching."
+                ),
             },
         )
 

@@ -24,7 +24,7 @@ class GCSStorageProvider(StorageProvider):
 
     def __init__(self, bucket: str, prefix: str = "") -> None:
         try:
-            from google.cloud import storage as gcs_lib  # noqa: F811
+            from google.cloud import storage as gcs_lib
         except ImportError as exc:
             raise ImportError(
                 "google-cloud-storage is required for GCS storage. "

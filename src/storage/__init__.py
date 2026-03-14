@@ -11,10 +11,10 @@ Usage::
 
 To switch backends, set ``STORAGE_BACKEND`` in your ``.env`` file:
 
-- ``local``  – Local filesystem  (default, for development)
-- ``s3``     – Amazon S3         (requires ``boto3``)
-- ``gcs``    – Google Cloud Storage (requires ``google-cloud-storage``)
-- ``azure``  – Azure Blob Storage  (requires ``azure-storage-blob``)
+- ``local``  - Local filesystem  (default, for development)
+- ``s3``     - Amazon S3         (requires ``boto3``)
+- ``gcs``    - Google Cloud Storage (requires ``google-cloud-storage``)
+- ``azure``  - Azure Blob Storage  (requires ``azure-storage-blob``)
 """
 
 from __future__ import annotations
@@ -66,8 +66,7 @@ def get_storage() -> StorageProvider:
         )
 
     raise ValueError(
-        f"Unknown STORAGE_BACKEND={backend!r}. "
-        "Supported values: local, s3, gcs, azure"
+        f"Unknown STORAGE_BACKEND={backend!r}. Supported values: local, s3, gcs, azure"
     )
 
 

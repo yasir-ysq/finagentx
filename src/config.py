@@ -15,6 +15,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # Secret-file helper (Docker secrets / cloud secret-manager convention)
 # ---------------------------------------------------------------------------
 
+
 def read_secret(env_var: str, default: str = "") -> str:
     """Read a secret value, checking ``{env_var}_FILE`` first.
 
@@ -116,10 +117,13 @@ class Settings(BaseSettings):
 
     @cached_property
     def effective_database_url(self) -> str:
-        """Return DATABASE_URL if set in env/.env, otherwise create and return one using related vars  (PG_* and APP_DB_* vars)."""
+        """Return DATABASE_URL if set, else build from PG_*/APP_DB_* vars."""
         if self.database_url:
             return self.database_url
-        return f"postgresql://{self.app_db_user}:{self.app_db_password}@{self.pg_host}:{self.pg_port}/finagentx_{self.finagentx_env}"
+        return (
+            f"postgresql://{self.app_db_user}:{self.app_db_password}"
+            f"@{self.pg_host}:{self.pg_port}/finagentx_{self.finagentx_env}"
+        )
 
 
 settings = Settings()

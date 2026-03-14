@@ -3,6 +3,7 @@ Celery application configuration.
 
 Run worker with: celery -A workers.celery_app worker --loglevel=info
 """
+
 import sys
 
 from celery import Celery
