@@ -1,7 +1,7 @@
 .PHONY: help install init-secrets env \
        build up up-flower down logs ps clean shell restart \
        db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp \
-       inspect-index
+       inspect-index token
 
 # ── Docker Compose shorthand helper ─────────────────────────────
 SHELL := /bin/bash
@@ -39,6 +39,9 @@ help:
 	@echo ""
 	@echo "Utilities"
 	@echo "  inspect-index  Show FAISS index summary"
+	@echo ""
+	@echo "OAuth2 / Keycloak"
+	@echo "  token          Get an access token from Keycloak (client credentials)"
 
 # ── Setup ─────────────────────────────────────────────────
 install:
@@ -119,3 +122,25 @@ db-stamp:
 inspect-index:
 	$(RUN) python scripts/inspect_index.py
 
+# ── OAuth2 / Keycloak ─────────────────────────────────
+# Fetch an access token using the client-credentials grant.
+# Reads client secret from secrets/oauth2_client_secret.txt (same as the app).
+-include .env
+export
+token:
+	@echo "Fetching token from: $(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token"
+	@echo "Client ID: $(OAUTH2_CLIENT_ID)"
+	@echo "Client Secret: $$(cat secrets/oauth2_client_secret.txt)"
+	@echo ""
+	@echo "Request:"
+	@echo "  POST $(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token"
+	@echo "  grant_type=client_credentials"
+	@echo "  client_id=$(OAUTH2_CLIENT_ID)"
+	@echo ""
+	@echo "Response:"
+	@curl -s -X POST \
+	  "$(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token" \
+	  -H "Content-Type: application/x-www-form-urlencoded" \
+	  -d "grant_type=client_credentials" \
+	  -d "client_id=$(OAUTH2_CLIENT_ID)" \
+	  -d "client_secret=$$(cat secrets/oauth2_client_secret.txt)" | python3 -m json.tool

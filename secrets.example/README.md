@@ -12,10 +12,13 @@ in `secrets/` with real values.
 
 ## Files
 
-| File               | Used by                               | Description                      |
-|--------------------|---------------------------------------|----------------------------------|
-| pg_password.txt    | Postgres container, app, scripts      | PostgreSQL password              |
-| openai_api_key.txt | App (when EMBEDDING/LLM_PROVIDER=openai) | OpenAI API key               |
+| File                     | Used by                                   | Description                        |
+|--------------------------|-------------------------------------------|------------------------------------|
+| pg_password.txt          | Postgres container, app, scripts          | PostgreSQL password                |
+| openai_api_key.txt       | App (when EMBEDDING/LLM_PROVIDER=openai)  | OpenAI API key                     |
+| kc_admin_password.txt    | Keycloak container                        | Keycloak admin console password    |
+| oauth2_client_secret.txt | OAuth2-Proxy container                    | OIDC client secret                 |
+| oauth2_cookie_secret.txt | OAuth2-Proxy container                    | Cookie encryption key (base64, 32B)|
 
 ## How it works
 

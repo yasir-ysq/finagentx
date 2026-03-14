@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     # --- FAISS Index -----------------------------------------------
     faiss_index_dir: str = "/app/data/faiss_index"
 
+    # --- Keycloak / OAuth2 ------------------------------------------
+    keycloak_url: str = "http://keycloak:8080"
+    keycloak_realm: str = "finagentx"
+    oauth2_enabled: bool = True
+
     # --- Embeddings / LLM ------------------------------------------
     embedding_provider: Literal["openai", "huggingface"] = "huggingface"
     embedding_model: str = "all-MiniLM-L6-v2"
