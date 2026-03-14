@@ -3,7 +3,7 @@
 This guide outlines our standardized release process. It follows a "Release Branch" methodology to ensure that new features are isolated, tested, and synchronized with `main` before reaching Production.
 
 ## TL;DR
-This workflow utilizes a dedicated `release/v*` branch to isolate new features and ensure a stable environment for final testing. Before deployment, `main` is merged into the release branch to resolve any conflicts, followed by a code freeze and the creation of a versioned tag. Once the tag is successfully deployed to Stage and Prod, the release branch is merged back into `main` to synchronize the project history.
+This workflow utilizes a dedicated `release/v*` branch to isolate new features and ensure a stable environment for final testing. Before deployment, `main` is merged into the release branch to resolve any conflicts. Release documentation (`CHANGELOG.md`, `docs/release-notes/RELEASE_NOTES_v*.md`, version bump) is then finalized on the release branch, followed by a code freeze and the creation of a versioned tag. Once the tag is successfully deployed to Stage and Prod, the release branch is merged back into `main` to synchronize the project history.
 
 ---
 
@@ -59,13 +59,31 @@ git push --force-with-lease origin release/v1.0.0
 
 ```
 ---
-## Step 5: Hard Freeze
-1. Technical Freeze: Admin should lock the release/v* branch in repository settings.
+## Step 5: Release Documentation
 
-2. Policy: No more changes are permitted. Any issues found after this point must be addressed in a subsequent release (e.g., v1.0.1 or v2.0.0).
+Before the hard freeze, finalize all release documentation **on the release branch** so the tag is a complete, self-documenting artifact.
+
+1. **Update `CHANGELOG.md`** — add a new `## [1.0.0]` section above `[Unreleased]` following [Keep a Changelog](https://keepachangelog.com/) format. Update the comparison links at the bottom of the file. Use existing entries as reference.
+
+2. **Create release notes** — copy [`docs/release-notes/TEMPLATE.md`](release-notes/TEMPLATE.md) to `docs/release-notes/RELEASE_NOTES_v1.0.0.md` and fill it in. Refer to previous release notes for style guidance.
+
+3. **Version bump** — update the application version string (e.g., in `src/api/main.py` or `pyproject.toml`) to match the release version.
+
+4. **Commit & push:**
+   ```bash
+   git add CHANGELOG.md docs/release-notes/RELEASE_NOTES_v1.0.0.md
+   git commit -m "docs: add v1.0.0 release notes and changelog"
+   git push origin release/v1.0.0
+   ```
 
 ---
-## Step 6: Tagging
+## Step 6: Hard Freeze
+1. Technical Freeze: Admin should lock the release/v* branch in repository settings.
+
+2. Policy: No more changes are permitted after the freeze. Any issues found after this point must be addressed in a subsequent release (e.g., v1.0.1 or v2.0.0).
+
+---
+## Step 7: Tagging
 Create a versioned static tag from the frozen release branch.
 ```bash
 git checkout release/v1.0.0
@@ -74,7 +92,7 @@ git push origin v1.0.0
 ```
 
 ---
-## Step 7: Deployment
+## Step 8: Deployment
 
 The created tag (v1.0.0) is the "Source of Truth" for deployment.
 
@@ -83,13 +101,15 @@ The created tag (v1.0.0) is the "Source of Truth" for deployment.
 2. Upon approval, deploy the Tag to the Production environment.
 
 ---
-## Step 8: Merge to Main
+## Step 9: Merge to Main
 
 After a successful Production deployment, merge the release branch back into main to ensure main contains all new features and bug fixes.
 
-1. Create a PR: release/v1.0.0 → main.
+1. Verify that `CHANGELOG.md` and `docs/release-notes/RELEASE_NOTES_v1.0.0.md` are present on the release branch (they should have been added in Step 5).
 
-2. Once merged, delete the remote release branch to keep the repo clean.
+2. Create a PR: release/v1.0.0 → main.
+
+3. Once merged, delete the remote release branch to keep the repo clean.
 
 ```bash
 # Cleanup local branch
