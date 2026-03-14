@@ -58,10 +58,10 @@ import psycopg2
 from psycopg2 import sql
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 
-
 # ---------------------------------------------------------------------------
 # Secret-file helper (same convention as Docker / cloud secret mounts)
 # ---------------------------------------------------------------------------
+
 
 def _secret(env_var: str, default: str = "") -> str:
     """Read *env_var* checking ``{env_var}_FILE`` first (Docker secrets)."""
@@ -100,6 +100,7 @@ SCHEMA_NAME = "finagentx"
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _connect_as_superuser(dbname: str = "postgres"):
     """Return an autocommit connection to *dbname* as the PG superuser."""
     conn = psycopg2.connect(
@@ -127,9 +128,10 @@ def _database_exists(cur, dbname: str) -> bool:
 # Main bootstrap logic
 # ---------------------------------------------------------------------------
 
+
 def bootstrap() -> None:
     print(f"{'=' * 60}")
-    print(f"  finagentx DB bootstrap")
+    print("  finagentx DB bootstrap")
     print(f"  env         : {FINAGENTX_ENV}")
     print(f"  database    : {DB_NAME}")
     print(f"  app user    : {APP_DB_USER}")
@@ -145,9 +147,7 @@ def bootstrap() -> None:
         print(f"[OK]  Role '{APP_DB_USER}' already exists — skipping.")
     else:
         cur.execute(
-            sql.SQL("CREATE USER {} WITH PASSWORD %s").format(
-                sql.Identifier(APP_DB_USER)
-            ),
+            sql.SQL("CREATE USER {} WITH PASSWORD %s").format(sql.Identifier(APP_DB_USER)),
             (APP_DB_PASSWORD,),
         )
         print(f"[OK]  Created role '{APP_DB_USER}'.")
@@ -157,9 +157,7 @@ def bootstrap() -> None:
         print(f"[OK]  Database '{DB_NAME}' already exists — skipping.")
     else:
         cur.execute(
-            sql.SQL(
-                "CREATE DATABASE {} WITH OWNER {} ENCODING 'UTF8' TEMPLATE template1"
-            ).format(
+            sql.SQL("CREATE DATABASE {} WITH OWNER {} ENCODING 'UTF8' TEMPLATE template1").format(
                 sql.Identifier(DB_NAME),
                 sql.Identifier(APP_DB_USER),
             )
@@ -188,24 +186,22 @@ def bootstrap() -> None:
     )
     cur.execute(
         sql.SQL("GRANT USAGE, CREATE ON SCHEMA {} TO {}").format(
-            sql.Identifier(SCHEMA_NAME),
-            sql.Identifier(APP_DB_USER)
+            sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER)
         )
     )
     cur.execute(
-        sql.SQL(
-            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} "
-            "GRANT ALL ON TABLES TO {}"
-        ).format(sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER))
+        sql.SQL("ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON TABLES TO {}").format(
+            sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER)
+        )
     )
     cur.execute(
-        sql.SQL(
-            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} "
-            "GRANT ALL ON SEQUENCES TO {}"
-        ).format(sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER))
+        sql.SQL("ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON SEQUENCES TO {}").format(
+            sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER)
+        )
     )
     print(
-        f"[OK]  Ensured schema '{SCHEMA_NAME}' and granted privileges to '{APP_DB_USER}' on '{DB_NAME}'."
+        f"[OK]  Ensured schema '{SCHEMA_NAME}' and granted privileges"
+        f" to '{APP_DB_USER}' on '{DB_NAME}'."
     )
 
     cur.close()
@@ -214,14 +210,14 @@ def bootstrap() -> None:
     # Done ----------------------------------------------------------------------
     print()
     print("Bootstrap complete. Next steps:")
-    print(f"  1. Ensure your .env has the DB connection variables set:")
+    print("  1. Ensure your .env has the DB connection variables set:")
     print(f"       APP_DB_USER={APP_DB_USER}")
-    print(f"       APP_DB_PASSWORD=<password>")
+    print("       APP_DB_PASSWORD=<password>")
     print(f"       PG_HOST={PG_HOST}")
     print(f"       PG_PORT={PG_PORT}")
     print(f"       FINAGENTX_ENV={FINAGENTX_ENV}")
-    print(f"     (DATABASE_URL is computed automatically from these)")
-    print(f"  2. Run Alembic migrations:  make db-migrate")
+    print("     (DATABASE_URL is computed automatically from these)")
+    print("  2. Run Alembic migrations:  make db-migrate")
     print()
 
 

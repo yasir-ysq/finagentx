@@ -8,10 +8,10 @@ class StorageProvider(ABC):
     """Interface that every storage backend must implement.
 
     Concrete implementations live alongside this file:
-    - ``LocalStorageProvider``  – filesystem (default for development)
-    - ``S3StorageProvider``     – Amazon S3
-    - ``GCSStorageProvider``    – Google Cloud Storage
-    - ``AzureBlobStorageProvider`` – Azure Blob Storage
+    - ``LocalStorageProvider``  - filesystem (default for development)
+    - ``S3StorageProvider``     - Amazon S3
+    - ``GCSStorageProvider``    - Google Cloud Storage
+    - ``AzureBlobStorageProvider`` - Azure Blob Storage
 
     All public methods work with *logical filenames* (e.g. ``"payslip.pdf"``).
     The provider translates that into the physical location (path, key, blob

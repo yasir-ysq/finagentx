@@ -1,7 +1,7 @@
 # FinAgentX v2.0.0 – Full Dockerisation
 
-> **Date:** 2026-03-07  
-> **Branch merged:** `release-v2.0.0` → `main`  
+> **Date:** 2026-03-07
+> **Branch merged:** `release-v2.0.0` → `main`
 > **Tag:** `v2.0.0`
 
 ---

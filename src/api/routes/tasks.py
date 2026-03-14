@@ -1,5 +1,5 @@
-from fastapi import APIRouter, HTTPException
 from celery.result import AsyncResult
+from fastapi import APIRouter
 
 from logging_config import get_logger
 from workers.celery_app import celery_app
@@ -13,20 +13,20 @@ router = APIRouter()
 async def get_task_status(task_id: str):
     """
     Get the status of a Celery task.
-    
+
     Returns task state and result if completed.
     """
     result = AsyncResult(task_id, app=celery_app)
-    
+
     response = {
         "task_id": task_id,
         "status": result.status,
     }
-    
+
     if result.ready():
         if result.successful():
             response["result"] = result.result
         else:
             response["error"] = str(result.result)
-    
+
     return response

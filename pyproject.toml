@@ -33,6 +33,7 @@ dev = [
     "ipywidgets>=8.1.8",
     "jupyter>=1.1.1",
     "plotly>=6.5.2",
+    "pre-commit>=4.2.0",
     "pytest>=9.0.2",
     "ruff>=0.15.2",
     "scikit-learn>=1.8.0",
@@ -40,3 +41,44 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# ── Ruff ──────────────────────────────────────────────────
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "scripts", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "S",   # flake8-bandit (security)
+    "T20", # flake8-print
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific rules
+]
+ignore = [
+    "S101", # allow assert in tests
+    "S104", # allow binding to 0.0.0.0
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"]
+"scripts/**/*.py" = ["T20"]
+"src/agents/**/*.py" = ["T20"]
+"src/embeddings/rag_pipeline.py" = ["T20"]
+"src/embeddings/retriever.py" = ["T20"]
+"notebooks/**/*.ipynb" = ["T20", "E402", "E501", "B007", "RUF005"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# ── Pytest ────────────────────────────────────────────────
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

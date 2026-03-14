@@ -1,21 +1,21 @@
 """initial_schema
 
 Revision ID: 393135a41f13
-Revises: 
+Revises:
 Create Date: 2026-02-25 13:52:05.935239
 
 """
-from typing import Sequence, Union
 
-from alembic import op
+from collections.abc import Sequence
+
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '393135a41f13'
-down_revision: Union[str, Sequence[str], None] = None
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+revision: str = "393135a41f13"
+down_revision: str | Sequence[str] | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -34,9 +34,13 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(op.f("ix_document_metadata_filename"), "document_metadata", ["filename"], unique=False)
+    op.create_index(
+        op.f("ix_document_metadata_filename"), "document_metadata", ["filename"], unique=False
+    )
     op.create_index(op.f("ix_document_metadata_id"), "document_metadata", ["id"], unique=False)
-    op.create_index(op.f("ix_document_metadata_status"), "document_metadata", ["status"], unique=False)
+    op.create_index(
+        op.f("ix_document_metadata_status"), "document_metadata", ["status"], unique=False
+    )
 
     op.create_table(
         "document_chunks",
@@ -48,7 +52,9 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["document_id"], ["document_metadata.id"]),
     )
-    op.create_index(op.f("ix_document_chunks_document_id"), "document_chunks", ["document_id"], unique=False)
+    op.create_index(
+        op.f("ix_document_chunks_document_id"), "document_chunks", ["document_id"], unique=False
+    )
     op.create_index(op.f("ix_document_chunks_id"), "document_chunks", ["id"], unique=False)
 
 

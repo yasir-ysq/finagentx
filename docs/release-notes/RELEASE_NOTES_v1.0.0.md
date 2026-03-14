@@ -1,7 +1,7 @@
 # FinAgentX v1.0.0 – Local-First Safe-Point Release
 
-> **Date:** 2026-03-01  
-> **Branch merged:** `externalize-storage` → `main`  
+> **Date:** 2026-03-01
+> **Branch merged:** `externalize-storage` → `main`
 > **Tag:** `v1.0.0`
 
 ---
@@ -80,7 +80,7 @@ make up
 make up-flower
 ```
 
-The API will be available at `http://localhost:8000`.  
+The API will be available at `http://localhost:8000`.
 Interactive docs (Swagger UI): `http://localhost:8000/docs`.
 
 ### Key Endpoints

@@ -99,8 +99,8 @@ FastAPI automatically exposes an OpenAPI (Swagger) specification that Postman ca
 #### Default OpenAPI URL
 When running FastAPI locally, the OpenAPI schema is available at:
 
-- http://127.0.0.1:8000/openapi.json  
-- http://localhost:8000/openapi.json  
+- http://127.0.0.1:8000/openapi.json
+- http://localhost:8000/openapi.json
 
 > Note: Adjust the port or base path if your application runs on a different configuration (for example, `http://localhost:8080/openapi.json`).
 

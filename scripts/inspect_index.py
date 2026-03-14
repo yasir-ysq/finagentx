@@ -6,7 +6,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from langchain_community.vectorstores import FAISS
-
 from src.embeddings import INDEX_PATH, get_embeddings
 
 
