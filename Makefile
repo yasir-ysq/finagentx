@@ -3,7 +3,7 @@
        db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp \
        inspect-index
 
-# ── Docker Compose shorthand ─────────────────────────────
+# ── Docker Compose shorthand helper ─────────────────────────────
 SHELL := /bin/bash
 DC    := docker compose
 # Run a one-off container (skips the entrypoint migration step)
