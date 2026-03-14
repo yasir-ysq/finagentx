@@ -46,16 +46,17 @@ Once a feature is complete, create a Pull Request (PR) in GitHub/GitLab to merge
 Once all features for this release are merged and testing is complete, we sync with main to resolve any conflicts from hotfixes or other parallel work.
 
 ```bash
-# Update local main
-git checkout main
-git pull origin main
+# Rebase with main to get latest changes
+git fetch origin
+git rebase origin/main
 
-# Merge main into the release branch
-git checkout release/v1.0.0
-git merge main
+# Resolve any conflicts and continue
+git add .
+git rebase --continue
 
-# Resolve any conflicts and push
-git push origin release/v1.0.0
+# push the changes
+git push --force-with-lease origin release/v1.0.0
+
 ```
 ---
 ## Step 5: Hard Freeze
