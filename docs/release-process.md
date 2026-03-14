@@ -19,7 +19,7 @@ git pull origin main
 git checkout -b release/v1.0.0
 
 # Push to origin so the team can fetch it
-git push origin release/v1.0.0
+git push -u origin release/v1.0.0
 ```
 
 ---
