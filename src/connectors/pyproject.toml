@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "finagentx-connectors"
+version = "0.1.0"
+description = "Connectors for FinAgentX to integrate with external services"
+authors = [
+    {name = "FinAgentX Team"},
+]
+dependencies = [
+    "sqlalchemy>=2.0.0",
+    "alembic>=1.12.0",
+    "psycopg2-binary>=2.9.0",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "google-api-python-client>=2.100.0",
+    "google-auth-httplib2>=0.1.0",
+    "google-auth-oauthlib>=1.0.0",
+    "google-cloud-storage>=2.10.0",
+    "httpx>=0.25.0",
+    "click>=8.1.0",
+    "rich>=13.0.0",
+]
+requires-python = ">=3.11"
+
+[project.scripts]
+finagentx-connectors = "connectors.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["connectors"]
