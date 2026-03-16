@@ -51,7 +51,7 @@ help:
 	@echo "  pre-commit-install  Install git pre-commit & pre-push hooks"
 
 # ── Setup ─────────────────────────────────────────────────
-install:
+install: pre-commit-install
 	uv sync
 
 init-secrets:
