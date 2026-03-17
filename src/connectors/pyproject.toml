@@ -29,4 +29,7 @@ requires-python = ">=3.11"
 finagentx-connectors = "connectors.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["connectors"]
+packages = ["src/connectors"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
