@@ -22,63 +22,63 @@ help:
 # Install dependencies
 install:
 	@echo "Installing dependencies..."
-	pip install -e .
+	uv sync
 
 # Database operations
 db-init:
 	@echo "Initializing database..."
-	python -m connectors init-db
+	uv run python -m connectors init-db
 
 db-migrate:
 	@echo "Running database migrations..."
-	alembic upgrade head
+	uv run python -m alembic upgrade head
 
 db-migration:
 	@echo "Creating new migration..."
 	@read -p "Enter migration message: " msg; \
-	alembic revision --autogenerate -m "$$msg"
+	uv run python -m alembic revision --autogenerate -m "$$msg"
 
 # Sync operations
 sync-drive:
 	@echo "Syncing Google Drive..."
 	@if [ -n "$(c)" ]; then \
-		python -m connectors drive sync --credentials "$(c)"; \
+		uv run python -m connectors drive sync --credentials "$(c)"; \
 	else \
-		python -m connectors drive sync; \
+		uv run python -m connectors drive sync; \
 	fi
 
 sync-calendar:
 	@echo "Syncing Google Calendar..."
 	@if [ -n "$(c)" ]; then \
-		python -m connectors calendar sync --credentials "$(c)"; \
+		uv run python -m connectors calendar sync --credentials "$(c)"; \
 	else \
-		python -m connectors calendar sync; \
+		uv run python -m connectors calendar sync; \
 	fi
 	@if [ -n "$(calendar_id)" ]; then \
-		python -m connectors calendar sync --calendar-id "$(calendar_id)"; \
+		uv run python -m connectors calendar sync --calendar-id "$(calendar_id)"; \
 	fi
 
 # List operations
 list-drive-folders:
 	@echo "Listing Google Drive folders..."
 	@if [ -n "$(c)" ]; then \
-		python -m connectors drive list-folders --credentials "$(c)"; \
+		uv run python -m connectors drive list-folders --credentials "$(c)"; \
 	else \
-		python -m connectors drive list-folders; \
+		uv run python -m connectors drive list-folders; \
 	fi
 
 list-calendars:
 	@echo "Listing Google Calendars..."
 	@if [ -n "$(c)" ]; then \
-		python -m connectors calendar list-calendars --credentials "$(c)"; \
+		uv run python -m connectors calendar list-calendars --credentials "$(c)"; \
 	else \
-		python -m connectors calendar list-calendars; \
+		uv run python -m connectors calendar list-calendars; \
 	fi
 
 # Utility commands
 status:
 	@echo "Connector status:"
-	python -m connectors status
+	uv run python -m connectors status
 
 clean:
 	@echo "Cleaning up..."
@@ -94,11 +94,11 @@ clean:
 # Test commands
 test:
 	@echo "Running tests..."
-	python -m pytest tests/ -v
+	uv run python -m pytest tests/ -v
 
 test-coverage:
 	@echo "Running tests with coverage..."
-	python -m pytest tests/ --cov=connectors --cov-report=html --cov-report=term
+	uv run python -m pytest tests/ --cov=connectors --cov-report=html --cov-report=term
 
 # Development helpers
 dev-setup: install db-init

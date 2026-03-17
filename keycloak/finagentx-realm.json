@@ -56,7 +56,7 @@
   ],
   "scopeMappings": [
     {
-      "client": "finagentx-api",
+      "client": "finagentx-api-client",
       "roles": ["api-access"]
     }
   ]

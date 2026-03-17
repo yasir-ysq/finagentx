@@ -7,7 +7,7 @@ import sys
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 # Add the parent directory to the path so we can import connectors
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -79,7 +79,7 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         # Create the connectors schema if it doesn't exist
-        connection.execute(context.sql.text("CREATE SCHEMA IF NOT EXISTS connectors"))
+        connection.execute(text("CREATE SCHEMA IF NOT EXISTS connectors"))
         connection.commit()
 
         context.configure(

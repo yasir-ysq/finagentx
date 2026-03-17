@@ -132,11 +132,9 @@ def calendar() -> None:
     pass
 
 
-@calendar.command()
-@click.option(
-    "--calendar-id", "-c", help="Google Calendar ID to sync (default: primary)"
-)
-@click.option("--credentials", "-k", help="Path to Google credentials JSON file")
+@calendar.command(name="sync")
+@click.option("--calendar-id", help="Google Calendar ID to sync (default: primary)")
+@click.option("--credentials", "-c", help="Path to Google credentials JSON file")
 def sync_events(calendar_id: str | None, credentials: str | None) -> None:
     """Sync events from Google Calendar."""
     config = ConnectorConfig.from_env()
@@ -163,8 +161,8 @@ def sync_events(calendar_id: str | None, credentials: str | None) -> None:
         sys.exit(1)
 
 
-@calendar.command()
-@click.option("--credentials", "-k", help="Path to Google credentials JSON file")
+@calendar.command(name="list-calendars")
+@click.option("--credentials", "-c", help="Path to Google credentials JSON file")
 def list_calendars(credentials: str | None) -> None:
     """List all accessible calendars."""
     config = ConnectorConfig.from_env()

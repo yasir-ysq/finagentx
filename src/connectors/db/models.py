@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 from sqlalchemy import Column, DateTime, String, Text, func
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
 
