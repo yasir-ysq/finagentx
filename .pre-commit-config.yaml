@@ -31,6 +31,14 @@ repos:
   # ── Local hooks ─────────────────────────────────────────
   - repo: local
     hooks:
+      # Version sync check — runs on every commit
+      - id: check-version-sync
+        name: check version sync across pyproject.toml files
+        entry: uv run python scripts/check_version_sync.py
+        language: system
+        files: pyproject\.toml$
+        pass_filenames: false
+
       # Pytest — runs only on push, not every commit
       - id: pytest
         name: pytest (pre-push)

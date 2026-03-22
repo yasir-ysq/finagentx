@@ -83,7 +83,14 @@ Before the hard freeze, finalize all release documentation **on the release bran
 
 2. **Create release notes** — copy [`docs/release-notes/TEMPLATE.md`](release-notes/TEMPLATE.md) to `docs/release-notes/RELEASE_NOTES_v1.0.0.md` and fill it in. Refer to previous release notes for style guidance.
 
-3. **Version bump** — update the application version string (e.g., in `src/api/main.py` or `pyproject.toml`) to match the release version.
+3. **Version bump** — update the `version` field in both `pyproject.toml` files to `1.0.0`:
+   - `pyproject.toml`
+   - `src/connectors/pyproject.toml`
+
+   You can update them manually or use the helper script:
+   ```bash
+   uv run python scripts/bump_version.py 1.0.0
+   ```
 
    ```bash
    uv run python scripts/bump_version.py 4.0.0
@@ -91,7 +98,7 @@ Before the hard freeze, finalize all release documentation **on the release bran
 
 4. **Commit & push:**
    ```bash
-   git add CHANGELOG.md docs/release-notes/RELEASE_NOTES_v1.0.0.md
+   git add CHANGELOG.md docs/release-notes/RELEASE_NOTES_v1.0.0.md pyproject.toml src/connectors/pyproject.toml
    git commit -m "docs: add v1.0.0 release notes and changelog"
    git push origin release/v1.0.0
    ```
