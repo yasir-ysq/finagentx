@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
 
 [project]
-name = "finagentx-connectors"
-version = "0.1.0"
+name = "connectors"
+version = "3.0.0"
 description = "Connectors for FinAgentX to integrate with external services"
 authors = [
     {name = "FinAgentX Team"},
@@ -23,13 +23,11 @@ dependencies = [
     "click>=8.1.0",
     "rich>=13.0.0",
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 
 [project.scripts]
 finagentx-connectors = "connectors.cli:main"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/connectors"]
-
-[tool.hatch.build.targets.wheel.sources]
-"src" = ""
+[tool.setuptools]
+package-dir = {"connectors" = "."}
+packages = ["connectors", "connectors.db", "connectors.google_connectors"]

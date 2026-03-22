@@ -11,8 +11,8 @@ from rich.logging import RichHandler
 from rich.table import Table
 
 from .config import ConnectorConfig
-from .google.drive import GoogleDriveConnector
-from .google.calendar import GoogleCalendarConnector
+from .google_connectors.drive import GoogleDriveConnector
+from .google_connectors.calendar import GoogleCalendarConnector
 
 # Setup logging
 logging.basicConfig(
