@@ -24,6 +24,7 @@ src/connectors/
 ├── alembic.ini             # Database migrations config
 ├── alembic/                # Database migrations
 │   ├── env.py
+│   ├── script.py.mako
 │   └── versions/
 │       └── 001_initial_connectors_schema.py
 ├── __init__.py
@@ -35,10 +36,13 @@ src/connectors/
 │   ├── __init__.py
 │   ├── database.py         # Engine, session management
 │   └── models.py           # SQLAlchemy models
-└── google/                 # Google-specific connectors
-    ├── __init__.py
-    ├── drive.py            # GoogleDriveConnector
-    └── calendar.py         # GoogleCalendarConnector
+├── google_connectors/      # Google-specific connectors
+│   ├── __init__.py
+│   ├── drive.py            # GoogleDriveConnector
+│   └── calendar.py         # GoogleCalendarConnector
+├── verification.md         # Verification and testing guide
+├── uv.lock                 # Dependency lock file
+└── connectors.egg-info/    # Package installation info
 ```
 
 ## Core Components
@@ -140,7 +144,7 @@ CREATE TABLE connectors.alembic_version (
 
 ## Vendor Packages
 
-### Google Package (`google/`)
+### Google Package (`google_connectors/`)
 
 Contains Google-specific connectors:
 
@@ -235,8 +239,6 @@ make sync-calendar c=path/to/credentials.json
 
 ## Adding a New Connector
 
-See `CONNECTOR_TEMPLATE.md` for detailed instructions.
-
 Quick steps:
 1. Create vendor package: `mkdir src/connectors/sap`
 2. Create connector class extending `BaseConnector`
@@ -245,6 +247,8 @@ Quick steps:
 5. Add CLI commands to `cli.py`
 6. Update dependencies in `pyproject.toml` if needed
 7. Add Makefile targets for convenience
+
+See `connector-template.md` for detailed instructions.
 
 ## Key Constraints
 
