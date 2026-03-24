@@ -148,6 +148,16 @@ finagentx/
 │   ├── env.py            # Migration runner (reads DATABASE_URL from env)
 │   ├── script.py.mako    # Template for new migration files
 │   └── README
+├── connectors/           # External service connectors (separate Docker service)
+│   ├── Makefile          # Connector-specific commands
+│   ├── pyproject.toml    # Connector dependencies
+│   ├── alembic/          # Connector database migrations
+│   ├── google_connectors/ # Google Drive/Calendar connectors
+│   ├── db/               # Connector database models
+│   └── ...
+├── docker/               # Docker configuration
+│   ├── Dockerfile.api    # Main API/Worker/Flower image
+│   └── Dockerfile.connector # Connector service image
 ├── src/
 │   ├── agents/           # AI agent implementations
 │   │   ├── bill_reminder.py
@@ -176,6 +186,7 @@ finagentx/
 ├── config.py             # Configuration settings
 ├── main.py               # Application entry point
 ├── pyproject.toml        # Project metadata and dependencies
+├── docker-compose.yml    # Docker services configuration
 └── .env                  # Environment variables (not committed)
 ```
 
@@ -493,6 +504,18 @@ To include Flower (Celery monitoring UI):
 
 ```bash
 make up-flower
+```
+
+To include the Connector service:
+
+```bash
+make up-connector
+```
+
+Or start everything at once:
+
+```bash
+make up && make up-flower && make up-connector
 ```
 
 ### Monitoring with Flower

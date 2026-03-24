@@ -18,14 +18,43 @@
 
 ### Prerequisites
 
-- Python 3.10+
-- pip or pipenv
+- Docker & Docker Compose
 - OpenAI API key (or other LLM API key)
 - Optional: HuggingFace account for deployment
 
-### Installation
+### Quick Start with Docker
 
 ```bash
 git clone git@github.com-personal:yasir-ysq/finagentx.git
-cd FinAgentX
-pip install -r requirements.txt
+cd finagentx
+
+# Start core services (API, Worker, Postgres, Redis)
+make up
+
+# Start with monitoring (Flower)
+make up-flower
+
+# Start with connector service
+make up-connector
+
+# Or start everything at once
+make up && make up-flower && make up-connector
+```
+
+### Local Development
+
+For local development without Docker:
+
+```bash
+# Install dependencies
+pip install -e .
+
+# Set up environment
+cp .env.example .env
+# Edit .env with your API keys and settings
+
+# Run database migrations
+alembic upgrade head
+
+# Start the API server
+python -m src.main
