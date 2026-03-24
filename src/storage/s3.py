@@ -24,7 +24,9 @@ class S3StorageProvider(StorageProvider):
         ``AWS_DEFAULT_REGION`` environment variable / boto3 defaults.
     """
 
-    def __init__(self, bucket: str, prefix: str = "", region: str | None = None) -> None:
+    def __init__(
+        self, bucket: str, prefix: str = "", region: str | None = None
+    ) -> None:
         try:
             import boto3
         except ImportError as exc:

@@ -42,9 +42,29 @@ class ConnectorConfig(BaseSettings):
     )
 
     # Google API settings
+    google_auth_mode: str = Field(
+        default="service_account",
+        description="Google auth mode: 'service_account' or 'oauth'",
+    )
     google_credentials_path: str = Field(
         default="",
         description="Path to Google service account credentials JSON file",
+    )
+    google_oauth_client_id: str = Field(
+        default="",
+        description="Google OAuth client ID (for OAuth mode)",
+    )
+    google_oauth_client_secret: str = Field(
+        default="",
+        description="Google OAuth client secret (for OAuth mode)",
+    )
+    google_oauth_client_config_path: str = Field(
+        default="",
+        description="Path to Google OAuth client credentials JSON file (alternative to client_id/secret)",
+    )
+    google_oauth_tokens_path: str = Field(
+        default="",
+        description="Path to stored OAuth tokens JSON file (for OAuth mode)",
     )
     google_drive_folder_id: str = Field(
         default="",

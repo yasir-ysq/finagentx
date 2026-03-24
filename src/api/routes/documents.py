@@ -12,7 +12,11 @@ from embeddings.retriever import retrieve_with_source
 from file_types import ALLOWED_EXTENSIONS
 from logging_config import get_logger
 from storage import get_storage
-from workers.tasks import delete_by_filename, process_file_for_embedding, replace_document
+from workers.tasks import (
+    delete_by_filename,
+    process_file_for_embedding,
+    replace_document,
+)
 
 logger = get_logger(__name__)
 
@@ -42,7 +46,9 @@ async def create_document(file: UploadFile = File(...)):  # noqa: B008
     db = SessionLocal()
     try:
         existing = (
-            db.query(DocumentMetadata).filter(DocumentMetadata.filename == file.filename).first()
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == file.filename)
+            .first()
         )
         if existing and existing.status == DocumentStatus.READY:
             raise HTTPException(
@@ -54,11 +60,13 @@ async def create_document(file: UploadFile = File(...)):  # noqa: B008
             )
         if existing and existing.status != DocumentStatus.READY:
             logger.info(
-                "cleaning_up_stale_document: %s (status=%s)", file.filename, existing.status
+                "cleaning_up_stale_document: %s (status=%s)",
+                file.filename,
+                existing.status,
             )
-            db.query(DocumentChunk).filter(DocumentChunk.document_id == existing.id).delete(
-                synchronize_session=False
-            )
+            db.query(DocumentChunk).filter(
+                DocumentChunk.document_id == existing.id
+            ).delete(synchronize_session=False)
             db.delete(existing)
             db.commit()
     finally:
@@ -72,7 +80,9 @@ async def create_document(file: UploadFile = File(...)):  # noqa: B008
         stored_path = storage.save(file.filename, file.file)
     except Exception as e:
         logger.error("file_save_failed: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to save file: {e!s}") from e
+        raise HTTPException(
+            status_code=500, detail=f"Failed to save file: {e!s}"
+        ) from e
     finally:
         file.file.close()
 
@@ -95,7 +105,11 @@ async def create_document(file: UploadFile = File(...)):  # noqa: B008
 
     db = SessionLocal()
     try:
-        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == file.filename).first()
+        doc = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == file.filename)
+            .first()
+        )
         if doc:
             doc.celery_task_id = task.id
             doc.status = DocumentStatus.PROCESSING
@@ -119,7 +133,9 @@ async def create_document(file: UploadFile = File(...)):  # noqa: B008
 
 
 @router.put("/{filename}", status_code=202)
-async def replace_existing_document(filename: str, file: UploadFile | None = File(None)):  # noqa: B008
+async def replace_existing_document(
+    filename: str, file: UploadFile | None = File(None)
+):  # noqa: B008
     if not filename or not filename.strip():
         raise HTTPException(
             status_code=400,
@@ -165,7 +181,9 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
         stored_path = storage.save(filename, file.file)
     except Exception as e:
         logger.error("replacement_file_save_failed: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to save file: {e!s}") from e
+        raise HTTPException(
+            status_code=500, detail=f"Failed to save file: {e!s}"
+        ) from e
     finally:
         file.file.close()
 
@@ -175,7 +193,11 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
 
     db = SessionLocal()
     try:
-        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        doc = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == filename)
+            .first()
+        )
         if doc:
             doc.celery_task_id = task.id
             doc.status = DocumentStatus.REPLACING
@@ -213,7 +235,11 @@ async def replace_existing_document(filename: str, file: UploadFile | None = Fil
 async def delete_document(filename: str):
     db = SessionLocal()
     try:
-        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        doc = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == filename)
+            .first()
+        )
     finally:
         db.close()
 
@@ -227,7 +253,11 @@ async def delete_document(filename: str):
 
     db = SessionLocal()
     try:
-        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        doc = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == filename)
+            .first()
+        )
         if doc:
             doc.celery_task_id = task.id
             doc.status = DocumentStatus.DELETING
@@ -253,7 +283,11 @@ async def delete_document(filename: str):
 async def get_document_status(filename: str):
     db = SessionLocal()
     try:
-        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        doc = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == filename)
+            .first()
+        )
     finally:
         db.close()
 

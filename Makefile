@@ -1,8 +1,9 @@
 .PHONY: help install init-secrets env \
-       build up up-flower down logs ps clean shell restart \
+       build up up-flower up-connector down logs ps clean shell restart \
        db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp \
        inspect-index token \
-       lint format check pre-commit-install
+       lint format check pre-commit-install \
+       connector-build connector-migrate
 
 # ── Docker Compose shorthand helper ─────────────────────────────
 SHELL := /bin/bash
@@ -21,6 +22,7 @@ help:
 	@echo "  build          Build Docker images"
 	@echo "  up             Start all services (Postgres, Redis, API, Worker)"
 	@echo "  up-flower      Start all services + Flower monitoring"
+	@echo "  up-connector   Start all services + Connector service"
 	@echo "  down           Stop and remove all containers"
 	@echo "  restart        Rebuild and restart all services"
 	@echo "  logs           Tail logs (pass s=<service> for one service)"
@@ -49,6 +51,10 @@ help:
 	@echo "  format            Run ruff formatter"
 	@echo "  check             Run all pre-commit hooks on all files"
 	@echo "  pre-commit-install  Install git pre-commit & pre-push hooks"
+	@echo ""
+	@echo "Connectors (see connectors/Makefile for more)"
+	@echo "  connector-build   Build connector Docker image"
+	@echo "  connector-migrate Run connector database migrations"
 
 # ── Setup ─────────────────────────────────────────────────
 install: pre-commit-install
@@ -80,8 +86,11 @@ up: env init-secrets
 up-flower: env init-secrets
 	$(DC) --profile flower up -d --build
 
+up-connector: env init-secrets
+	$(DC) --profile connector up -d --build
+
 down:
-	$(DC) --profile flower down
+	$(DC) --profile flower --profile connector down
 
 restart: down up
 
@@ -92,37 +101,37 @@ ps:
 	$(DC) ps -a
 
 clean:
-	$(DC) --profile flower down -v --rmi local
+	$(DC) --profile flower --profile connector down -v --rmi local
 
 shell:
 	$(DC) exec api /bin/sh
 
-# ── Database ──────────────────────────────────────────────
-db-bootstrap:
+# ── Database (runs inside the API container) ────────────────────────
+db-bootstrap:	# Create app DB user and database (idempotent)
 	$(RUN) python scripts/bootstrap_db.py
 
-db-migrate:
+db-migrate:	# Run Alembic migrations (upgrade to head)
 	$(RUN) alembic upgrade head
 
 # Bind-mount alembic/versions so the generated file appears on the host
-db-migration:
+db-migration:	# Autogenerate a new migration (pass m="desc")
 	$(DC) run --rm -e RUN_MIGRATIONS=false \
 		-v "$$(pwd)/alembic/versions:/app/alembic/versions" \
 		api alembic revision --autogenerate -m "$(or $(m),auto)"
 
-db-downgrade:
+db-downgrade:	# Downgrade one migration (pass rev=<target> to go further)
 	$(RUN) alembic downgrade $(or $(rev),-1)
 
-db-history:
+db-history:	# Show Alembic migration history
 	$(RUN) alembic history --verbose
 
-db-current:
+db-current:	# Show current Alembic revision in the database
 	$(RUN) alembic current
 
-db-check:
+db-check:	# Check if models are in sync with the database
 	$(RUN) alembic check
 
-db-stamp:
+db-stamp:	# Stamp the database at head without running migrations
 	$(RUN) alembic stamp head
 
 # ── Utilities ─────────────────────────────────────────────
@@ -143,6 +152,13 @@ pre-commit-install:
 	uv run pre-commit install --install-hooks
 	uv run pre-commit install --hook-type pre-push
 	@echo "✓ pre-commit and pre-push hooks installed"
+
+# ── Connectors ───────────────────────────────────────
+connector-build:
+	$(DC) --profile connector build connector
+
+connector-migrate:
+	$(DC) --profile connector run --rm connector python -m alembic upgrade head
 
 # ── OAuth2 / Keycloak ─────────────────────────────────
 # Fetch an access token using the client-credentials grant.

@@ -62,5 +62,7 @@ class LocalStorageProvider(StorageProvider):
 
     def list_files(self, prefix: str = "") -> list[str]:
         return sorted(
-            p.name for p in self._base.iterdir() if p.is_file() and p.name.startswith(prefix)
+            p.name
+            for p in self._base.iterdir()
+            if p.is_file() and p.name.startswith(prefix)
         )

@@ -27,7 +27,9 @@ def upgrade() -> None:
         sa.Column("file_path", sa.Text(), nullable=False),
         sa.Column("file_type", sa.String(length=50), nullable=True),
         sa.Column("chunk_count", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("status", sa.String(length=20), nullable=False, server_default="uploaded"),
+        sa.Column(
+            "status", sa.String(length=20), nullable=False, server_default="uploaded"
+        ),
         sa.Column("celery_task_id", sa.String(length=255), nullable=True),
         sa.Column("last_error", sa.Text(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=True),
@@ -35,11 +37,19 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(
-        op.f("ix_document_metadata_filename"), "document_metadata", ["filename"], unique=False
+        op.f("ix_document_metadata_filename"),
+        "document_metadata",
+        ["filename"],
+        unique=False,
     )
-    op.create_index(op.f("ix_document_metadata_id"), "document_metadata", ["id"], unique=False)
     op.create_index(
-        op.f("ix_document_metadata_status"), "document_metadata", ["status"], unique=False
+        op.f("ix_document_metadata_id"), "document_metadata", ["id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_document_metadata_status"),
+        "document_metadata",
+        ["status"],
+        unique=False,
     )
 
     op.create_table(
@@ -53,9 +63,14 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["document_id"], ["document_metadata.id"]),
     )
     op.create_index(
-        op.f("ix_document_chunks_document_id"), "document_chunks", ["document_id"], unique=False
+        op.f("ix_document_chunks_document_id"),
+        "document_chunks",
+        ["document_id"],
+        unique=False,
     )
-    op.create_index(op.f("ix_document_chunks_id"), "document_chunks", ["id"], unique=False)
+    op.create_index(
+        op.f("ix_document_chunks_id"), "document_chunks", ["id"], unique=False
+    )
 
 
 def downgrade() -> None:

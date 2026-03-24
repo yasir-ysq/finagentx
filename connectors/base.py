@@ -74,9 +74,7 @@ class SyncManifest:
         row = result.fetchone()
         return row[0] if row else None
 
-    def set_content_hash(
-        self, content_id: str, content_hash: str, metadata: dict[str, Any] | None = None
-    ) -> None:
+    def set_content_hash(self, content_id: str, content_hash: str, metadata: dict[str, Any] | None = None) -> None:
         """Set the hash for a content ID."""
         self.db.execute(
             text("""
@@ -175,9 +173,7 @@ class BaseConnector(ABC):
             )
 
             if response.status_code == 200:
-                logger.info(
-                    f"Successfully indexed content: {metadata.get('title', 'unknown')}"
-                )
+                logger.info(f"Successfully indexed content: {metadata.get('title', 'unknown')}")
             else:
                 logger.error(f"Failed to index content: {response.text}")
 

@@ -30,9 +30,7 @@ class GoogleCalendarConnector(BaseConnector):
         credentials = None
 
         # Try service account first
-        if self.config.google_credentials_path and os.path.exists(
-            self.config.google_credentials_path
-        ):
+        if self.config.google_credentials_path and os.path.exists(self.config.google_credentials_path):
             credentials = ServiceAccountCredentials.from_service_account_file(
                 self.config.google_credentials_path,
                 scopes=["https://www.googleapis.com/auth/calendar.readonly"],
@@ -40,16 +38,12 @@ class GoogleCalendarConnector(BaseConnector):
         else:
             # Try default credentials (ADC)
             try:
-                credentials, _ = default(
-                    scopes=["https://www.googleapis.com/auth/calendar.readonly"]
-                )
+                credentials, _ = default(scopes=["https://www.googleapis.com/auth/calendar.readonly"])
             except Exception as e:
                 logger.warning(f"Could not use default credentials: {e}")
 
         if not credentials:
-            raise RuntimeError(
-                "No valid Google credentials found. Set GOOGLE_CREDENTIALS_PATH or configure ADC."
-            )
+            raise RuntimeError("No valid Google credentials found. Set GOOGLE_CREDENTIALS_PATH or configure ADC.")
 
         # Build the Calendar API service
         self.service = build("calendar", "v3", credentials=credentials)
@@ -114,9 +108,7 @@ class GoogleCalendarConnector(BaseConnector):
             self.state.set_state("last_sync", datetime.utcnow().isoformat())
             self.state.set_state("events_synced", str(events_processed))
 
-            logger.info(
-                f"Google Calendar sync completed. Processed {events_processed} events."
-            )
+            logger.info(f"Google Calendar sync completed. Processed {events_processed} events.")
 
         except HttpError as e:
             logger.error(f"Google Calendar API error: {e}")
@@ -149,9 +141,7 @@ class GoogleCalendarConnector(BaseConnector):
             "end_time": event.get("end", {}).get("dateTime"),
             "all_day": "date" in event.get("start", {}),
             "location": event.get("location", ""),
-            "attendees": [
-                attendee.get("email", "") for attendee in event.get("attendees", [])
-            ],
+            "attendees": [attendee.get("email", "") for attendee in event.get("attendees", [])],
             "creator": event.get("creator", {}).get("email", ""),
             "organizer": event.get("organizer", {}).get("email", ""),
             "created": event.get("created"),

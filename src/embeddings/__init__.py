@@ -87,7 +87,9 @@ def get_llm():
     if provider == "huggingface":
         from langchain_huggingface import HuggingFacePipeline
 
-        logger.debug("Using HuggingFace LLM (model=%s, temperature=%s)", model, temperature)
+        logger.debug(
+            "Using HuggingFace LLM (model=%s, temperature=%s)", model, temperature
+        )
         return HuggingFacePipeline.from_model_id(
             model_id=model,
             task="text-generation",

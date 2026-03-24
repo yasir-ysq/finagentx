@@ -9,7 +9,9 @@ router = APIRouter()
 
 
 class RAGQueryRequest(BaseModel):
-    query: str = Field(..., min_length=1, description="The question to ask against your documents")
+    query: str = Field(
+        ..., min_length=1, description="The question to ask against your documents"
+    )
     k: int = Field(5, ge=1, le=20, description="Number of documents to retrieve")
 
 
@@ -27,7 +29,9 @@ async def rag_query(request: RAGQueryRequest):
         from embeddings.rag_pipeline import run_rag
         from embeddings.retriever import enrich_documents_with_db
 
-        answer, source_documents = run_rag(request.query, k=request.k, return_sources=True)
+        answer, source_documents = run_rag(
+            request.query, k=request.k, return_sources=True
+        )
         sources = enrich_documents_with_db(source_documents)
 
         return RAGQueryResponse(
