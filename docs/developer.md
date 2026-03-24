@@ -2,6 +2,8 @@
 
 Welcome to the development guide for **finagentx**. This project is a specialized AI agent framework leveraging LangChain and OpenAI. We use **uv** for lightning-fast dependency management and packaging.
 
+📖 **New to the project?** Start with our [Developer Onboarding Guide](onboarding.md) for a complete walkthrough.
+
 ---
 
 ## 🛠 Prerequisites
@@ -71,7 +73,7 @@ make init-secrets   # secrets.example/ → secrets/
 ```
 
 Then edit:
-* `.env` — set `FINAGENTX_ENV`, `OLLAMA_BASE_URL`, etc.
+* `.env` — set `FINAGENTX_ENV`, etc. (Ollama runs in Docker, no OLLAMA_BASE_URL needed)
 * `secrets/pg_password.txt` — Postgres app-user password
 * `secrets/openai_api_key.txt` — OpenAI API key
 

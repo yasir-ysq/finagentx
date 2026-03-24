@@ -24,6 +24,8 @@
 
 ### Quick Start with Docker
 
+FinAgentX runs entirely in Docker for consistency and proper service orchestration.
+
 ```bash
 git clone git@github.com-personal:yasir-ysq/finagentx.git
 cd finagentx
@@ -40,6 +42,8 @@ make up-connector
 # Or start everything at once
 make up && make up-flower && make up-connector
 ```
+
+📖 **New Developers?** Check out our [Developer Onboarding Guide](docs/onboarding.md) for a complete walkthrough.
 
 ### Local Development
 
