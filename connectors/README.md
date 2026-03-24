@@ -14,13 +14,13 @@ A standalone connector system for integrating external services with FinAgentX. 
 ## Installation
 
 ```bash
-cd src/connectors
+cd connectors
 pip install -e .
 ```
 
 ## Configuration
 
-Create a `.env` file in the `src/connectors` directory:
+Create a `.env` file in the `connectors` directory:
 
 ```bash
 cp .env.example .env
@@ -46,16 +46,16 @@ CONNECTOR_INDEX_ENDPOINT=http://localhost:8000
 Initialize the connectors database schema:
 
 ```bash
-cd src/connectors
-make db-init
+cd connectors
+make db-migrate
 ```
 
 ## Usage
 
-**Note**: All commands should be run from the `src/connectors` directory.
+**Note**: All commands should be run from the `connectors` directory.
 
 ```bash
-cd src/connectors
+cd connectors
 ```
 
 ### Google Drive
@@ -112,8 +112,8 @@ The connectors system is designed to be completely independent:
 The package is structured to easily add new vendor connectors:
 
 ```
-src/connectors/
-├── google/              # Google-specific connectors
+connectors/
+├── google_connectors/   # Google-specific connectors
 │   ├── drive.py
 │   └── calendar.py
 ├── sap/                 # Future: SAP connectors
@@ -139,13 +139,33 @@ Uses a separate `connectors` schema with two tables:
 - `connector_state`: Stores sync tokens and state
 - `sync_manifest`: Stores content hashes for deduplication
 
+## Docker Service
+
+The connector runs as a separate Docker service. From the repo root:
+
+```bash
+# Build the connector image
+make connector-build
+
+# Run migrations
+make connector-migrate
+
+# Start with connector service
+make up-connector
+
+# Or from connectors/ directory
+cd connectors
+make build
+make db-migrate
+```
+
 ## Development
 
 ```bash
-# Install in development mode
+# Install in development mode (local)
 make install
 
-# Run tests
+# Run tests (via Docker)
 make test
 
 # Format code
