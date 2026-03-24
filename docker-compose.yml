@@ -175,7 +175,7 @@ services:
       REDIS_URL: ${REDIS_URL}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
-      RUN_MIGRATIONS: "true"
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
       # Keycloak / OAuth2 values are picked up from .env via env_file
     volumes:
       - uploads:/app/data/uploads

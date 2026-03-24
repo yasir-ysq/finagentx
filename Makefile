@@ -1,7 +1,8 @@
 .PHONY: help install init-secrets env \
        build up up-flower up-connector down logs ps clean shell restart \
        db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp \
-       inspect-index token \
+       start-api \
+       inspect-index token pull-ollama-llama3 \
        lint format check pre-commit-install \
        connector-build connector-migrate
 
@@ -20,9 +21,10 @@ help:
 	@echo ""
 	@echo "Docker"
 	@echo "  build          Build Docker images"
-	@echo "  up             Start all services (Postgres, Redis, API, Worker)"
-	@echo "  up-flower      Start all services + Flower monitoring"
-	@echo "  up-connector   Start all services + Connector service"
+	@echo "  up             Start services without migrations (dev setup)"
+	@echo "  start-api      Start API service with migrations (after db setup)"
+	@echo "  up-flower      Start all services with migrations (production-like)"
+	@echo "  up-connector   Start all services + Connector with migrations"
 	@echo "  down           Stop and remove all containers"
 	@echo "  restart        Rebuild and restart all services"
 	@echo "  logs           Tail logs (pass s=<service> for one service)"
@@ -41,7 +43,8 @@ help:
 	@echo "  db-stamp       Stamp the database at head without running migrations"
 	@echo ""
 	@echo "Utilities"
-	@echo "  inspect-index  Show FAISS index summary"
+	@echo "  inspect-index        Show FAISS index summary"
+	@echo "  pull-ollama-llama3  Pull llama3 model for ollama service"
 	@echo ""
 	@echo "OAuth2 / Keycloak"
 	@echo "  token          Get an access token from Keycloak (client credentials)"
@@ -84,13 +87,17 @@ build: env init-secrets
 	$(DC) build
 
 up: env init-secrets
-	$(DC) up -d --build
+	RUN_MIGRATIONS=false $(DC) up -d --build
+
+# Start API with migrations (after database is ready)
+start-api:
+	RUN_MIGRATIONS=true $(DC) up -d --build api
 
 up-flower: env init-secrets
-	$(DC) --profile flower up -d --build
+	RUN_MIGRATIONS=true $(DC) --profile flower up -d --build
 
 up-connector: env init-secrets
-	$(DC) --profile connector up -d --build
+	RUN_MIGRATIONS=true $(DC) --profile connector up -d --build
 
 down:
 	$(DC) --profile flower --profile connector down
@@ -140,6 +147,11 @@ db-stamp:	# Stamp the database at head without running migrations
 # ── Utilities ─────────────────────────────────────────────
 inspect-index:
 	$(RUN) python scripts/inspect_index.py
+
+pull-ollama-llama3:
+	@echo "Pulling llama3 model for ollama service..."
+	docker exec ollama ollama pull llama3
+	@echo "✓ llama3 model pulled successfully"
 
 # ── Code Quality (local, not Docker) ─────────────────────
 lint:
@@ -197,10 +209,13 @@ onboard:
 	@echo "📖 Quick start:"
 	@echo "  1. make install           # Install dependencies"
 	@echo "  2. cp .env.example .env   # Configure environment"
-	@echo "  3. make up                # Start Docker services"
-	@echo "  4. make db-bootstrap      # Create database and user"
+	@echo "  3. make up                # Start Docker services (Postgres, Redis, etc.)"
+	@echo "  4. make db-bootstrap      # Create database schema (requires running Postgres)"
 	@echo "  5. make db-migrate        # Run database migrations"
-	@echo "  6. make help              # See all commands"
+	@echo "  6. make start-api         # Start API service (now safe with migrations)"
+	@echo "  7. make pull-ollama-llama3 # Pull LLM model (one-time)"
+	@echo "  8. curl http://localhost:8000/health  # Verify API is working"
+	@echo "  9. make help              # See all commands"
 	@echo ""
 	@echo "📚 Full guide: docs/onboarding.md"
 	@echo "🔧 Developer docs: docs/developer.md"
