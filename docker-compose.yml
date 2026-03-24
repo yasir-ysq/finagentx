@@ -10,6 +10,7 @@
 #   - api         : FastAPI application (uvicorn)
 #   - worker      : Celery worker
 #   - flower      : Celery monitoring UI
+#   - connector   : Connector service for external integrations
 #
 # Secrets are stored in ./secrets/ (gitignored) and mounted at
 # /run/secrets/ inside each container.  Run `make init-secrets`
@@ -141,7 +142,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile.api
     entrypoint: ["/app/entrypoint.sh"]
     command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
     restart: unless-stopped
@@ -154,6 +155,7 @@ services:
       PG_PORT: "5432"
       APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD_FILE: /run/secrets/pg_password
+      PG_SUPERUSER_PASSWORD_FILE: /run/secrets/pg_password
       OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
       REDIS_URL: ${REDIS_URL}
       STORAGE_LOCAL_DIR: /app/data/uploads
@@ -200,7 +202,7 @@ services:
   worker:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile.api
     command: ["celery", "-A", "workers.celery_app", "worker", "--loglevel=info", "--pool=prefork"]
     restart: unless-stopped
     env_file:
@@ -230,7 +232,7 @@ services:
   flower:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile.api
     command: ["celery", "-A", "workers.celery_app", "flower", "--port=5555"]
     restart: unless-stopped
     ports:
@@ -251,6 +253,27 @@ services:
     profiles:
       - flower
 
+  # ── Connector Service ───────────────────────────────────────
+  connector:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.connector
+    env_file:
+      - .env
+    environment:
+      CONNECTOR_DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CONNECTOR_OAUTH2_ENABLED: "false"
+    volumes:
+      - connector_data:/app/data
+      - ./connectors/alembic/versions:/app/connectors/alembic/versions
+    secrets:
+      - pg_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - connector
+
 # ── Secrets (file-based, works locally and in cloud) ───────
 secrets:
   pg_password:
@@ -270,3 +293,4 @@ volumes:
   uploads:
   faiss_index:
   kcdata:
+  connector_data:

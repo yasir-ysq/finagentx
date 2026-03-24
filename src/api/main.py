@@ -31,10 +31,17 @@ app.add_middleware(RequestLoggingMiddleware)
 # All /api/v1/* routes require a valid OAuth2 Bearer token
 _auth_deps = [Depends(require_oauth2_token)]
 app.include_router(
-    documents.router, prefix="/api/v1/documents", tags=["documents"], dependencies=_auth_deps
+    documents.router,
+    prefix="/api/v1/documents",
+    tags=["documents"],
+    dependencies=_auth_deps,
 )
-app.include_router(rag.router, prefix="/api/v1/rag", tags=["rag"], dependencies=_auth_deps)
-app.include_router(tasks.router, prefix="/api/v1", tags=["tasks"], dependencies=_auth_deps)
+app.include_router(
+    rag.router, prefix="/api/v1/rag", tags=["rag"], dependencies=_auth_deps
+)
+app.include_router(
+    tasks.router, prefix="/api/v1", tags=["tasks"], dependencies=_auth_deps
+)
 
 
 @app.get("/health")

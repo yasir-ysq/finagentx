@@ -62,11 +62,18 @@ def extract_text(file_path: str) -> str:
 
 
 def update_document_status(
-    filename: str, status: str, last_error: str | None = None, chunk_count: int | None = None
+    filename: str,
+    status: str,
+    last_error: str | None = None,
+    chunk_count: int | None = None,
 ):
     db = SessionLocal()
     try:
-        doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        doc = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == filename)
+            .first()
+        )
         if doc:
             doc.status = status
             doc.last_error = last_error
@@ -78,11 +85,15 @@ def update_document_status(
         db.close()
 
 
-def save_document_chunks(file_path: str, filename: str, split_docs: list[Document]) -> int:
+def save_document_chunks(
+    file_path: str, filename: str, split_docs: list[Document]
+) -> int:
     db = SessionLocal()
     try:
         doc_metadata = (
-            db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == filename)
+            .first()
         )
         if not doc_metadata:
             file_type = Path(file_path).suffix.lower().lstrip(".")
@@ -149,7 +160,9 @@ def delete_documents_from_faiss(filename: str) -> dict:
         if doc_id not in set(ids_to_delete):
             remaining_docs.append(doc)
 
-    rebuilt = FAISS.from_documents(remaining_docs, embeddings) if remaining_docs else None
+    rebuilt = (
+        FAISS.from_documents(remaining_docs, embeddings) if remaining_docs else None
+    )
     INDEX_PATH.mkdir(parents=True, exist_ok=True)
     if rebuilt is not None:
         rebuilt.save_local(str(INDEX_PATH))
@@ -165,7 +178,11 @@ def delete_documents_from_faiss(filename: str) -> dict:
 def delete_chunks_from_db(filename: str) -> dict:
     db = SessionLocal()
     try:
-        metas = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).all()
+        metas = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == filename)
+            .all()
+        )
         if not metas:
             return {"db": "no_match", "chunks_deleted": 0}
 
@@ -184,7 +201,11 @@ def delete_chunks_from_db(filename: str) -> dict:
 def delete_documents_from_db(filename: str) -> dict:
     db = SessionLocal()
     try:
-        metas = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).all()
+        metas = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == filename)
+            .all()
+        )
         if not metas:
             return {"db": "no_match", "documents_deleted": 0, "chunks_deleted": 0}
 
@@ -225,9 +246,15 @@ def delete_file_from_storage(filename: str) -> dict:
 def process_file_for_embedding_impl(file_path: str, filename: str) -> dict:
     text = extract_text(file_path)
     if not text.strip():
-        return {"status": "skipped", "filename": filename, "reason": "No text extracted"}
+        return {
+            "status": "skipped",
+            "filename": filename,
+            "reason": "No text extracted",
+        }
 
-    doc = Document(page_content=text, metadata={"source": file_path, "filename": filename})
+    doc = Document(
+        page_content=text, metadata={"source": file_path, "filename": filename}
+    )
 
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
     split_docs = text_splitter.split_documents([doc])
@@ -279,7 +306,9 @@ def process_file_for_embedding(self, file_path: str, filename: str) -> dict:
         return result
 
     except Exception as exc:
-        logger.exception("process_file_task_error: %s (retry %d)", exc, self.request.retries)
+        logger.exception(
+            "process_file_task_error: %s (retry %d)", exc, self.request.retries
+        )
         if self.request.retries >= self.max_retries:
             update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
         self.retry(exc=exc)
@@ -315,7 +344,9 @@ def replace_document(self, file_path: str, filename: str) -> dict:
         delete_chunks_from_db(filename)
         process_result = process_file_for_embedding_impl(file_path, filename)
         update_document_status(
-            filename, DocumentStatus.READY, chunk_count=process_result.get("chunks_added", 0)
+            filename,
+            DocumentStatus.READY,
+            chunk_count=process_result.get("chunks_added", 0),
         )
 
         return {

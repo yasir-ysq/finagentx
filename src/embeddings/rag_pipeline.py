@@ -27,6 +27,8 @@ def run_rag(query: str, k: int = 5, return_sources: bool = False):
 
 if __name__ == "__main__":
     # query = "Is it single quote or double quotesfor SQL string literals?"
-    query = "SQL clauses SELECT, FROM, JOIN, WHERE are vertically or horizontally aligned?"
+    query = (
+        "SQL clauses SELECT, FROM, JOIN, WHERE are vertically or horizontally aligned?"
+    )
     result = run_rag(query)
     print(result)

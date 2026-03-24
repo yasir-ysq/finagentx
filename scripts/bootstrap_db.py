@@ -147,7 +147,9 @@ def bootstrap() -> None:
         print(f"[OK]  Role '{APP_DB_USER}' already exists — skipping.")
     else:
         cur.execute(
-            sql.SQL("CREATE USER {} WITH PASSWORD %s").format(sql.Identifier(APP_DB_USER)),
+            sql.SQL("CREATE USER {} WITH PASSWORD %s").format(
+                sql.Identifier(APP_DB_USER)
+            ),
             (APP_DB_PASSWORD,),
         )
         print(f"[OK]  Created role '{APP_DB_USER}'.")
@@ -157,7 +159,9 @@ def bootstrap() -> None:
         print(f"[OK]  Database '{DB_NAME}' already exists — skipping.")
     else:
         cur.execute(
-            sql.SQL("CREATE DATABASE {} WITH OWNER {} ENCODING 'UTF8' TEMPLATE template1").format(
+            sql.SQL(
+                "CREATE DATABASE {} WITH OWNER {} ENCODING 'UTF8' TEMPLATE template1"
+            ).format(
                 sql.Identifier(DB_NAME),
                 sql.Identifier(APP_DB_USER),
             )
@@ -167,16 +171,21 @@ def bootstrap() -> None:
     cur.close()
     conn.close()
 
+    print("[DEBUG] About to start schema privilege section...")
+
     # 3. Grant schema privileges (connect to the new database) ------------------
+    print("[DEBUG] Connecting to new database to grant schema privileges...")
     conn = _connect_as_superuser(dbname=DB_NAME)
     cur = conn.cursor()
 
+    print("[DEBUG] Creating finagentx schema...")
     cur.execute(
         sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(
             sql.Identifier(SCHEMA_NAME),
             sql.Identifier(APP_DB_USER),
         )
     )
+    print("[DEBUG] finagentx schema created, setting search_path...")
     cur.execute(
         sql.SQL("ALTER ROLE {} IN DATABASE {} SET search_path = {}, public").format(
             sql.Identifier(APP_DB_USER),
@@ -184,23 +193,67 @@ def bootstrap() -> None:
             sql.Identifier(SCHEMA_NAME),
         )
     )
+    print("[DEBUG] search_path set, granting USAGE and CREATE...")
     cur.execute(
         sql.SQL("GRANT USAGE, CREATE ON SCHEMA {} TO {}").format(
             sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER)
         )
     )
+    print("[DEBUG] USAGE and CREATE granted, setting default table privileges...")
     cur.execute(
-        sql.SQL("ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON TABLES TO {}").format(
-            sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER)
-        )
+        sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON TABLES TO {}"
+        ).format(sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER))
+    )
+    print(
+        "[DEBUG] Default table privileges set, setting default sequence privileges..."
     )
     cur.execute(
-        sql.SQL("ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON SEQUENCES TO {}").format(
-            sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER)
+        sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON SEQUENCES TO {}"
+        ).format(sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER))
+    )
+    print("[DEBUG] finagentx schema setup complete.")
+
+    # Create connectors schema as well
+    connectors_schema = "connectors"
+    print(f"[DEBUG] Creating connectors schema '{connectors_schema}'...")
+    cur.execute(
+        sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(
+            sql.Identifier(connectors_schema),
+            sql.Identifier(APP_DB_USER),
+        )
+    )
+    print("[DEBUG] Connectors schema created, now granting privileges...")
+    cur.execute(
+        sql.SQL("GRANT USAGE, CREATE ON SCHEMA {} TO {}").format(
+            sql.Identifier(connectors_schema), sql.Identifier(APP_DB_USER)
         )
     )
     print(
+        "[DEBUG] Usage and CREATE granted, now setting default privileges for tables..."
+    )
+    cur.execute(
+        sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON TABLES TO {}"
+        ).format(sql.Identifier(connectors_schema), sql.Identifier(APP_DB_USER))
+    )
+    print(
+        "[DEBUG] Default table privileges set, now setting default privileges for sequences..."
+    )
+    cur.execute(
+        sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON SEQUENCES TO {}"
+        ).format(sql.Identifier(connectors_schema), sql.Identifier(APP_DB_USER))
+    )
+    print("[DEBUG] Default sequence privileges set for connectors schema")
+
+    print(
         f"[OK]  Ensured schema '{SCHEMA_NAME}' and granted privileges"
+        f" to '{APP_DB_USER}' on '{DB_NAME}'."
+    )
+    print(
+        f"[OK]  Ensured schema '{connectors_schema}' and granted privileges"
         f" to '{APP_DB_USER}' on '{DB_NAME}'."
     )
 

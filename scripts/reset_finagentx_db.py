@@ -99,7 +99,9 @@ def reset(yes: bool, confirm: str | None, no_prompt: bool) -> None:
         return
 
     if confirm != db_name:
-        print(f"ERROR: Missing/incorrect confirmation. Pass --confirm {db_name} to proceed.")
+        print(
+            f"ERROR: Missing/incorrect confirmation. Pass --confirm {db_name} to proceed."
+        )
         sys.exit(1)
 
     if not no_prompt:

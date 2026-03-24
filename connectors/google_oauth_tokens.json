@@ -1,0 +1,10 @@
+{
+  "token": "ya29.a0Aa7MYio29nYAg8r3k6kcd4jV4cy1c6tHUt-tMZVJzTJqgPVzmYaqhi6ls34RkRAsZDN3N9s0YTRMqonC9y-jaELuWphN1YHXUeYxkUso4BcH-o29XcFoePu5JsnPMtsWMDKdMxef6fjYJVQ50Kt0t3ihty5sGhcTOlfJqe1mZiIxBGMqrC-RiYPHPjdKMDVAm7FQQDAaCgYKASgSARYSFQHGX2MiNguqTvcMZAA5tHlqM686Ag0206",
+  "refresh_token": "1//01yGY039jQwjtCgYIARAAGAESNwF-L9IrCHKbHLl0ESMGC8_NVbXLbJrHXe5fckvU7OMqK_o3aoZHQ05uENMi0llFVEySaJVKhAo",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "client_id": "158570353047-it0p2g1ga08gkvprvrqlhpp7a7lrldpg.apps.googleusercontent.com",
+  "client_secret": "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",
+  "scopes": [
+    "https://www.googleapis.com/auth/drive.readonly"
+  ]
+}
