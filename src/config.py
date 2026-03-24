@@ -95,7 +95,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["openai", "huggingface", "ollama"] = "ollama"
     llm_model: str = "llama3"
     llm_temperature: float = 0.0
-    ollama_base_url: str = "http://host.docker.internal:11434"
+    ollama_base_url: str = "http://ollama:11434"
     openai_api_key: str = ""
 
     # -----------------------------------------------------------------

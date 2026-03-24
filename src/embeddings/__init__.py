@@ -67,7 +67,7 @@ def get_llm():
 
         LLM_MODEL=<model_name>     # optional override; sensible default per provider
         LLM_TEMPERATURE=0.0        # optional; controls randomness (0-1)
-        OLLAMA_BASE_URL=http://host.docker.internal:11434  # only for ollama provider
+        OLLAMA_BASE_URL=http://ollama:11434  # only for ollama provider
     """
     provider = settings.llm_provider.lower()
     if provider not in SUPPORTED_LLM_PROVIDERS:

@@ -55,6 +55,9 @@ help:
 	@echo "Connectors (see connectors/Makefile for more)"
 	@echo "  connector-build   Build connector Docker image"
 	@echo "  connector-migrate Run connector database migrations"
+	@echo ""
+	@echo "Documentation"
+	@echo "  onboard         Show developer onboarding guide"
 
 # ── Setup ─────────────────────────────────────────────────
 install: pre-commit-install
@@ -182,3 +185,24 @@ token:
 	  -d "grant_type=client_credentials" \
 	  -d "client_id=$(OAUTH2_CLIENT_ID)" \
 	  -d "client_secret=$$(cat secrets/oauth2_client_secret.txt)" | python3 -m json.tool
+
+# ── Documentation ───────────────────────────────────────────────
+onboard:
+	@echo ""
+	@echo "🎯 Developer Onboarding Guide"
+	@echo "=============================="
+	@echo ""
+	@echo "New to FinAgentX? Start here!"
+	@echo ""
+	@echo "📖 Quick start:"
+	@echo "  1. make install           # Install dependencies"
+	@echo "  2. cp .env.example .env   # Configure environment"
+	@echo "  3. make up                # Start Docker services"
+	@echo "  4. make db-bootstrap      # Create database and user"
+	@echo "  5. make db-migrate        # Run database migrations"
+	@echo "  6. make help              # See all commands"
+	@echo ""
+	@echo "📚 Full guide: docs/onboarding.md"
+	@echo "🔧 Developer docs: docs/developer.md"
+	@echo "🤝 Need help? Ask in #finagentx-dev Slack"
+	@echo ""
