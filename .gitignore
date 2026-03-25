@@ -21,6 +21,9 @@ ENV/
 # Secrets (file-based, created by `make init-secrets`)
 secrets/
 
+# Data directories (mounted via Docker volumes)
+data/
+
 # Ruff cache
 .ruff_cache/
 
