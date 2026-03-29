@@ -16,7 +16,7 @@
       "name": "FinAgentX API Client",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "change-me-in-production",
+      "secret": "RVXDFVBTIPwOq5bNRITOCrU1osviUz0K",
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
