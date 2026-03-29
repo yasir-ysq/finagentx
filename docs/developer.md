@@ -94,17 +94,83 @@ make logs s=api  # tail API logs to check for errors
 
 Open http://localhost:8000/health — you should get a `200 OK` response.
 
-### 5. Importing FastAPI Endpoints into Postman (Using URL)
+### 5. API Authentication & Postman Setup
+
+#### Getting Access Tokens
+
+All API endpoints (except `/health`) require OAuth2 authentication using Bearer tokens from Keycloak.
+
+**Method 1: Using make token (Recommended for development)**
+```bash
+make token
+```
+
+**Method 2: Using Postman or curl**
+
+**Default Credentials (SECURITY: Change for production)**:
+- Client ID: `finagentx-api-client`
+- Client Secret: `RVXDFVBTIPwOq5bNRITOCrU1osviUz0K` (stored in `secrets/oauth2_client_secret.txt`)
+
+**Recommended: Generate new client secret**:
+1. Go to `http://localhost:8080` → finagentx realm → Clients → finagentx-api-client → Credentials
+2. Click "Regenerate secret" and copy the new secret
+3. Update `secrets/oauth2_client_secret.txt` with the new secret
+4. Restart Keycloak: `docker restart finagentx-keycloak-1`
+
+**Token Endpoint**: `POST http://localhost:8080/realms/finagentx/protocol/openid-connect/token`
+
+**Example with curl**:
+```bash
+curl -X POST "http://localhost:8080/realms/finagentx/protocol/openid-connect/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=client_credentials" \
+  -d "client_id=finagentx-api-client" \
+  -d "client_secret=RVXDFVBTIPwOq5bNRITOCrU1osviUz0K"
+```
+
+#### Importing FastAPI Endpoints into Postman
 
 FastAPI automatically exposes an OpenAPI (Swagger) specification that Postman can import directly by URL.
 
-#### Default OpenAPI URL
-When running FastAPI locally, the OpenAPI schema is available at:
+**Important**: FastAPI runs on port 8000, Keycloak runs on port 8080. Keycloak does not provide OpenAPI documentation for its token endpoint.
 
-- http://127.0.0.1:8000/openapi.json
+**FastAPI OpenAPI URL** (for API endpoints):
 - http://localhost:8000/openapi.json
 
-> Note: Adjust the port or base path if your application runs on a different configuration (for example, `http://localhost:8080/openapi.json`).
+**Keycloak Token Endpoint** (manual setup required):
+- POST http://localhost:8080/realms/finagentx/protocol/openid-connect/token
+
+**Postman Setup Steps**:
+1. **Import FastAPI Collection**: Import from URL using `http://localhost:8000/openapi.json`
+2. **Create Keycloak Token Request**: Manually create a POST request for the token endpoint (see curl example above)
+3. **Set Authorization**:
+   - Collection → Authorization → Type "Bearer Token"
+   - Token: Use token from Keycloak endpoint or set up pre-request script
+3. **Pre-request Script for Auto-Token Refresh**:
+```javascript
+const getToken = {
+  url: 'http://localhost:8080/realms/finagentx/protocol/openid-connect/token',
+  method: 'POST',
+  header: 'Content-Type:application/x-www-form-urlencoded',
+  body: {
+    mode: 'urlencoded',
+    urlencoded: [
+      {key: 'grant_type', value: 'client_credentials'},
+      {key: 'client_id', value: 'finagentx-api-client'},
+      {key: 'client_secret', value: 'RVXDFVBTIPwOq5bNRITOCrU1osviUz0K'}
+    ]
+  }
+};
+pm.sendRequest(getToken, (err, res) => {
+  if (err) {
+    console.error(err);
+  } else {
+    pm.collectionVariables.set('access_token', res.json().access_token);
+  }
+});
+```
+
+> Note: Adjust the port or base path if your application runs on a different configuration.
 
 
 
