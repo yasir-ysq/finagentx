@@ -18,36 +18,100 @@ Welcome to FinAgentX! This guide gets you up and running with a working API.
 git clone git@github.com-personal:yasir-ysq/finagentx.git
 cd finagentx
 
-# Install local dependencies (for IDE support, pre-commit hooks)
+# Install dependencies (1-2 min)
 make install
 
-# Configure environment (creates from templates)
+# Setup environment (creates from templates)
 make env            # .env.example → .env
 make init-secrets   # secrets.example/ → secrets/
-# IMPORTANT: Edit .env and secrets/*.txt with required values
+# Note: Default values work out-of-the-box
 
-# Start core services (Postgres, Redis, Keycloak) without API
+# Start services (5-10 min first run)
 make up
 
-# Setup database (one-time, after Postgres is running)
-make db-bootstrap   # Create app user and database
-make db-migrate     # Run Alembic migrations
+# Setup database (wait for Postgres healthy)
+make db-bootstrap
+make db-migrate
 
-# Start API service (now safe with migrations)
+# Start API with migrations
 make start-api
 
-# Pull LLM model (one-time, if not auto-pulled)
+# Pull LLM model (one-time)
 make pull-ollama-llama3
 
-# Verify API is running
+# Quick verification
+make ps
 curl http://localhost:8000/health
+
+# 🎉 All services running!
 ```
 
 ---
 
 ## ✅ Verify Installation
 
-Open http://localhost:8000/health in your browser - you should see a `200 OK` response.
+### Core Services Health Check
+```bash
+# Check all containers are running and healthy
+make ps
+
+# Test API health endpoint
+curl http://localhost:8000/health
+# Expected: {"status": "healthy"} or similar 200 OK response
+
+# Test Keycloak health
+curl http://localhost:8080/health/ready
+# Expected: UP status
+
+# Test Redis connectivity
+docker exec redis redis-cli ping
+# Expected: PONG
+```
+
+### API & Authentication
+```bash
+# Get OAuth2 token (tests Keycloak integration)
+make token
+# Expected: JSON response with access_token
+
+# Test protected API endpoint with token
+export TOKEN=$(make token | jq -r .access_token)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/
+# Expected: API response or empty endpoints list
+```
+
+### Database Verification
+```bash
+# Check database tables were created
+docker exec -it postgres psql -U finagentx_app_user -d finagentx -c "\dt"
+# Expected: List of migrated tables (alembic_version, etc.)
+
+# Verify migration history
+make db-current
+# Expected: Shows current Alembic revision
+```
+
+### Background Services
+```bash
+# Check Celery worker status
+docker exec api celery -A workers.celery_app inspect active
+# Expected: Empty list or active tasks
+
+# Test Traefik dashboard
+curl http://localhost:8081/dashboard/
+# Expected: Traefik UI accessible
+```
+
+### Browser Verification
+**API Documentation**: Open http://localhost:8000/docs - should show Swagger UI
+
+**Keycloak Admin Console**:
+1. Open http://localhost:8080/admin
+2. Login with admin/admin (will force password change)
+3. Verify "finagentx" realm exists
+4. Check that "finagentx-api" client is configured
+
+**Traefik Dashboard**: Open http://localhost:8081 - should show service routing
 
 ---
 
