@@ -16,49 +16,19 @@
 
 ## Getting Started
 
-### Prerequisites
+🚀 **Ready to start?** See our [Developer Onboarding Guide](docs/onboarding.md) for complete setup instructions.
 
-- Docker & Docker Compose
-- OpenAI API key (or other LLM API key)
-- Optional: HuggingFace account for deployment
+### Quick Overview
 
-### Quick Start with Docker
+FinAgentX runs entirely in Docker for consistency and proper service orchestration. The onboarding guide covers:
 
-FinAgentX runs entirely in Docker for consistency and proper service orchestration.
+- **Prerequisites** (Docker, API keys)
+- **Quick start commands** (`make up`, `make up-flower`, `make up-connector`)
+- **Service URLs and ports** (API, Keycloak, monitoring dashboards)
+- **Verification steps** to confirm everything is working
 
-```bash
-git clone git@github.com-personal:yasir-ysq/finagentx.git
-cd finagentx
+---
 
-# Start core services (API, Worker, Postgres, Redis)
-make up
+## 📚 Documentation
 
-# Start with monitoring (Flower)
-make up-flower
-
-# Start with connector service
-make up-connector
-
-# Or start everything at once
-make up && make up-flower && make up-connector
-```
-
-📖 **New Developers?** Check out our [Developer Onboarding Guide](docs/onboarding.md) for a complete walkthrough.
-
-### Local Development
-
-For local development without Docker:
-
-```bash
-# Install dependencies
-pip install -e .
-
-# Set up environment
-cp .env.example .env
-# Edit .env with your API keys and settings
-
-# Run database migrations
-alembic upgrade head
-
-# Start the API server
-python -m src.main
+- **[Developer Guide](docs/developer.md)** - API usage, testing, and development workflows

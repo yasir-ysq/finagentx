@@ -17,19 +17,21 @@ Welcome to FinAgentX! This guide gets you up and running with a working API.
 # Clone and setup
 git clone git@github.com-personal:yasir-ysq/finagentx.git
 cd finagentx
+
+# Install local dependencies (for IDE support, pre-commit hooks)
 make install
 
-# Configure environment
-make env            # Create .env from template
-make init-secrets   # Create secrets/ from template
-# IMPORTANT: Populate .env and secrets/*.txt with required values
+# Configure environment (creates from templates)
+make env            # .env.example → .env
+make init-secrets   # secrets.example/ → secrets/
+# IMPORTANT: Edit .env and secrets/*.txt with required values
 
-# Start all services except API (Postgres, Redis, Keycloak, etc.)
+# Start core services (Postgres, Redis, Keycloak) without API
 make up
 
-# Setup database (one-time) - requires running Postgres from 'make up'
-make db-bootstrap
-make db-migrate
+# Setup database (one-time, after Postgres is running)
+make db-bootstrap   # Create app user and database
+make db-migrate     # Run Alembic migrations
 
 # Start API service (now safe with migrations)
 make start-api
@@ -40,30 +42,6 @@ make pull-ollama-llama3
 # Verify API is running
 curl http://localhost:8000/health
 ```
-
----
-
-## 🚀 Production Deployment
-
-For production deployments, use one of these approaches:
-
-**Option 1: Auto-migration (recommended)**
-```bash
-# Direct docker-compose - migrations run automatically
-docker compose up -d
-
-# Or with monitoring
-docker compose --profile flower up -d
-```
-
-**Option 2: Manual control**
-```bash
-# Explicitly control migration behavior
-RUN_MIGRATIONS=true docker compose up -d
-RUN_MIGRATIONS=false docker compose up -d
-```
-
-The API defaults to `RUN_MIGRATIONS=true` in production, ensuring schema consistency across deployments.
 
 ---
 
@@ -82,7 +60,37 @@ Congratulations! 🎉 Your FinAgentX API is now running. For everything else:
 
 ---
 
-## 🆘 Quick Help
+## � Service URLs & Ports
+
+Quick reference for all running services after `make up`:
+
+| Service | URL | Port | Description |
+|---------|-----|------|-------------|
+| **FinAgentX API** | http://localhost:8000 | 8000 | Main API server |
+| **API Health Check** | http://localhost:8000/health | 8000 | Service health status |
+| **API Documentation** | http://localhost:8000/docs | 8000 | Swagger UI docs |
+| **OpenAPI Spec** | http://localhost:8000/openapi.json | 8000 | JSON API specification |
+| **Keycloak Admin** | http://localhost:8080 | 8080 | Identity provider admin console |
+| **Traefik Dashboard** | http://localhost:8081 | 8081 | Reverse proxy monitoring |
+| **Flower (Celery)** | http://localhost:5555 | 5555 | Task monitoring (with `make up-flower`) |
+| **PostgreSQL** | localhost:5432 | 5432 | Database (use `docker exec` to connect) |
+| **Redis** | localhost:6379 | 6379 | Message broker |
+
+### Default Credentials
+
+| Service | Username | Password | Where to find |
+|---------|----------|----------|---------------|
+| **Keycloak Admin** | `admin` | `admin` | `.env` (`KC_ADMIN_USER`, `KC_ADMIN_PASSWORD`) |
+| **PostgreSQL** | `finagentx_app_user` | *see secrets* | `secrets/pg_password.txt` |
+
+### Common Endpoints
+
+- **Token Endpoint**: `POST http://localhost:8080/realms/finagentx/protocol/openid-connect/token`
+- **OpenAPI Spec**: `http://localhost:8000/openapi.json`
+
+---
+
+## �🆘 Quick Help
 
 1. **Services won't start**: `make logs` to check errors
 2. **Port conflicts**: Ensure ports 8000, 5432, 6379 are available
