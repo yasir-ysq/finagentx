@@ -59,8 +59,6 @@ help:
 	@echo "  connector-build   Build connector Docker image"
 	@echo "  connector-migrate Run connector database migrations"
 	@echo ""
-	@echo "Documentation"
-	@echo "  onboard         Show developer onboarding guide"
 
 # ── Setup ─────────────────────────────────────────────────
 install: pre-commit-install
@@ -69,16 +67,14 @@ install: pre-commit-install
 init-secrets:
 	@if [ ! -d secrets ]; then \
 		echo "ERROR: secrets/ directory not found."; \
-		echo "Copy secrets.example/ to secrets/ and fill in real values:"; \
-		echo "  cp -r secrets.example secrets"; \
+		echo "Run: cp -r secrets.example secrets"; \
 		exit 1; \
 	fi
 
 env:
 	@if [ ! -f .env ]; then \
 		echo "ERROR: .env file not found."; \
-		echo "Copy .env.example to .env and fill in real values:"; \
-		echo "  cp .env.example .env"; \
+		echo "Run: cp .env.example .env"; \
 		exit 1; \
 	fi
 
@@ -149,9 +145,8 @@ inspect-index:
 	$(RUN) python scripts/inspect_index.py
 
 pull-ollama-llama3:
-	@echo "Pulling llama3 model for ollama service..."
+	@echo "Pulling llama3 model..."
 	docker exec ollama ollama pull llama3
-	@echo "✓ llama3 model pulled successfully"
 
 # ── Code Quality (local, not Docker) ─────────────────────
 lint:
@@ -166,7 +161,6 @@ check:
 pre-commit-install:
 	uv run pre-commit install --install-hooks
 	uv run pre-commit install --hook-type pre-push
-	@echo "✓ pre-commit and pre-push hooks installed"
 
 # ── Connectors ───────────────────────────────────────
 connector-build:
@@ -178,46 +172,11 @@ connector-migrate:
 # ── OAuth2 / Keycloak ─────────────────────────────────
 # Fetch an access token using the client-credentials grant.
 # Reads client secret from secrets/oauth2_client_secret.txt (same as the app).
+# Ensure Docker is running and Keycloak is healthy before using this command
 -include .env
 export
 token:
-	@echo "Fetching token from: $(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token"
-	@echo "Client ID: $(OAUTH2_CLIENT_ID)"
-	@echo "Client Secret: $$(cat secrets/oauth2_client_secret.txt)"
-	@echo ""
-	@echo "Request:"
-	@echo "  POST $(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token"
-	@echo "  grant_type=client_credentials"
-	@echo "  client_id=$(OAUTH2_CLIENT_ID)"
-	@echo ""
-	@echo "Response:"
-	@curl -s -X POST \
-	  "$(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token" \
-	  -H "Content-Type: application/x-www-form-urlencoded" \
-	  -d "grant_type=client_credentials" \
-	  -d "client_id=$(OAUTH2_CLIENT_ID)" \
-	  -d "client_secret=$$(cat secrets/oauth2_client_secret.txt)" | python3 -m json.tool
-
-# ── Documentation ───────────────────────────────────────────────
-onboard:
-	@echo ""
-	@echo "🎯 Developer Onboarding Guide"
-	@echo "=============================="
-	@echo ""
-	@echo "New to FinAgentX? Start here!"
-	@echo ""
-	@echo "📖 Quick start:"
-	@echo "  1. make install           # Install dependencies"
-	@echo "  2. cp .env.example .env   # Configure environment"
-	@echo "  3. make up                # Start Docker services (Postgres, Redis, etc.)"
-	@echo "  4. make db-bootstrap      # Create database schema (requires running Postgres)"
-	@echo "  5. make db-migrate        # Run database migrations"
-	@echo "  6. make start-api         # Start API service (now safe with migrations)"
-	@echo "  7. make pull-ollama-llama3 # Pull LLM model (one-time)"
-	@echo "  8. curl http://localhost:8000/health  # Verify API is working"
-	@echo "  9. make help              # See all commands"
-	@echo ""
-	@echo "📚 Full guide: docs/onboarding.md"
-	@echo "🔧 Developer docs: docs/developer.md"
-	@echo "🤝 Need help? Ask in #finagentx-dev Slack"
-	@echo ""
+	curl -s -X POST "$(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token" \
+		-d "grant_type=client_credentials" \
+		-d "client_id=$(OAUTH2_CLIENT_ID)" \
+		-d "client_secret=$$(cat secrets/oauth2_client_secret.txt)" | python3 -m json.tool
