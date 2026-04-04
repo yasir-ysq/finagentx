@@ -4,6 +4,11 @@ Revision ID: 393135a41f13
 Revises:
 Create Date: 2026-02-25 13:52:05.935239
 
+Prerequisites:
+- Database and schemas must exist before running this migration
+- Run `make db-bootstrap` first to create database, roles, and schemas
+- This migration only creates tables within the existing 'finagentx' schema
+
 """
 
 from collections.abc import Sequence
