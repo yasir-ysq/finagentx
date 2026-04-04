@@ -134,13 +134,31 @@ Start with Flower: `make up-flower` → http://localhost:5555
 
 ---
 
-## 🗄 Database Migrations (Alembic)
+## 🗄 Database Management
 
-All schema changes are managed by Alembic migrations. See Makefile for commands:
+### Infrastructure vs Application Schema
+
+FinAgentX separates database management into two layers:
+
+**Infrastructure Layer** (`make db-bootstrap`):
+- Creates PostgreSQL database, roles, and schemas
+- Requires superuser privileges
+- Runs once during initial setup
+- Idempotent - safe to run multiple times
+
+**Application Layer** (Alembic migrations):
+- Creates and modifies tables, indexes, and constraints
+- Runs as application user (no superuser needed)
+- Runs on every deployment to keep schema up-to-date
+
+> **Note:** `make setup` automatically runs both bootstrap and migrations. For manual operations, always run `make db-bootstrap` before `make db-migrate`.
+
+### Alembic Commands
 
 | Command | Description |
 |---------|-------------|
-| `make db-migrate` | Apply pending migrations |
+| `make db-bootstrap` | Create database, roles, and schemas (infrastructure) |
+| `make db-migrate` | Apply pending migrations (tables, indexes) |
 | `make db-migration m="desc"` | Create new migration |
 | `make db-downgrade` | Roll back last migration |
 | `make db-history` | Show migration history |
