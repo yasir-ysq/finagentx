@@ -151,7 +151,26 @@ All schema changes are managed by Alembic migrations. See Makefile for commands:
 
 ---
 
-## 💻 Development Workflow
+## � Docker Commands
+
+Essential commands for managing your local environment:
+
+| Command | Description |
+|---------|-------------|
+| `make up` | Start all services (builds images automatically) |
+| `make down` | Stop all services (data persists in volumes) |
+| `make clean` | **⚠️ Factory reset** - Deletes ALL data, volumes, and local images |
+| `make restart` | Restart all services (`make down` + `make up`) |
+| `make logs` | Follow logs for all services |
+| `make logs s=api` | Follow logs for specific service |
+| `make ps` | Show status of all containers |
+| `make shell` | Open shell in API container |
+
+> **Warning:** `make clean` is destructive. It removes all Docker volumes (database, uploads, FAISS index, etc.) and cannot be undone. Use `make down` for normal stops.
+
+---
+
+## �💻 Development Workflow
 
 ### Code Quality
 
