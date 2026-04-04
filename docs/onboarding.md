@@ -26,25 +26,36 @@ make env            # .env.example → .env
 make init-secrets   # secrets.example/ → secrets/
 # Note: Default values work out-of-the-box
 
-# Start services (5-10 min first run)
-make up
-
-# Setup database (wait for Postgres healthy)
-make db-bootstrap
-make db-migrate
-
-# Start API with migrations
-make start-api
-
-# Pull LLM model (one-time)
-make pull-ollama-llama3
+# First-time setup: starts services, creates database, pulls LLM model (5-10 min)
+make setup
 
 # Quick verification
 make ps
 curl http://localhost:8000/health
 
 # 🎉 All services running!
+
+# Stop all services
+make down
+
+# Subsequent starts (data persists, no setup needed)
+make up
 ```
+
+---
+
+## 🔄 Common Commands
+
+| Command | Description |
+|---------|-------------|
+| `make setup` | **First-time setup** - Starts services, creates database, pulls LLM model |
+| `make up` | **Start services** - Use after `make down` (data persists) |
+| `make down` | **Stop services** - Containers stopped, data preserved in volumes |
+| `make clean` | **⚠️ Factory reset** - Deletes ALL data (database, uploads, volumes) |
+| `make logs` | **View logs** - Follow all service logs (or `make logs s=api` for specific service) |
+| `make ps` | **Check status** - Show all running containers |
+
+> **Warning:** `make clean` is destructive and cannot be undone. Always followed by `make setup` to start fresh.
 
 ---
 
@@ -83,8 +94,8 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/
 ### Database Verification
 ```bash
 # Check database tables were created
-docker exec -it postgres psql -U finagentx_app_user -d finagentx -c "\dt"
-# Expected: List of migrated tables (alembic_version, etc.)
+docker exec -it finagentx-postgres-1 psql -U finagentx_app_user -d finagentx_developer -c "\dt finagentx.*"
+# Expected: List of migrated tables in finagentx schema (document_metadata, document_chunks, etc.)
 
 # Verify migration history
 make db-current
@@ -154,12 +165,15 @@ Quick reference for all running services after `make up`:
 
 ---
 
-## �🆘 Quick Help
+## 🆘 Quick Help
 
 1. **Services won't start**: `make logs` to check errors
-2. **Port conflicts**: Ensure ports 8000, 5432, 6379 are available
-3. **Database issues**: Run `make db-bootstrap` if connection fails
-4. **Ollama container issues**:
+2. **Port conflicts**: Ensure ports 8000, 5432, 6379, 8080 are available
+3. **First-time setup**: Always use `make setup` for initial setup (creates database schemas & tables)
+4. **After `make down`**: Use `make up` to restart (data persists in Docker volumes)
+5. **Fresh start needed**: Run `make clean` then `make setup` (WARNING: deletes all data)
+6. **Database issues**: If schemas/tables are missing, run `make db-bootstrap` then `make db-migrate`
+7. **Ollama container issues**:
    - If ollama container fails to start, check if llama3 model is pulled
    - Run: `make pull-ollama-llama3`
    - Verify with: `docker exec ollama ollama list`

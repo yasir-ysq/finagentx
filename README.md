@@ -23,7 +23,7 @@
 FinAgentX runs entirely in Docker for consistency and proper service orchestration. The onboarding guide covers:
 
 - **Prerequisites** (Docker, API keys)
-- **Quick start commands** (`make up`, `make up-flower`, `make up-connector`)
+- **Quick start commands** (`make setup` for first-time, `make up` for restarts)
 - **Service URLs and ports** (API, Keycloak, monitoring dashboards)
 - **Verification steps** to confirm everything is working
 

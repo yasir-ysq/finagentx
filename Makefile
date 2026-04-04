@@ -85,6 +85,20 @@ build: env init-secrets
 up: env init-secrets
 	RUN_MIGRATIONS=false $(DC) up -d --build
 
+# Full setup: start services, bootstrap DB, run migrations, pull LLM model, restart API
+setup: up
+	@echo "Waiting for services to be healthy..."
+	@sleep 5
+	@echo "Bootstrapping database..."
+	@$(MAKE) db-bootstrap
+	@echo "Running migrations..."
+	@$(MAKE) db-migrate
+	@echo "Pulling Ollama llama3 model..."
+	@$(MAKE) pull-ollama-llama3
+	@echo "Restarting API with migrations enabled..."
+	@$(DC) restart api
+	@echo "Setup complete!"
+
 # Start API with migrations (after database is ready)
 start-api:
 	RUN_MIGRATIONS=true $(DC) up -d --build api
