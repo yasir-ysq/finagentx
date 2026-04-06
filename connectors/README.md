@@ -21,11 +21,20 @@ Each connector has its own dedicated folder with specific documentation:
 
 ## Quick Start
 
+### Prerequisites
+
+**Docker is required** - The connectors use PostgreSQL which runs in Docker. Start the main services first:
+
+```bash
+# From repo root - starts PostgreSQL and other services
+make up
+```
+
 ### Installation
 
 ```bash
 cd connectors
-pip install -e .
+uv sync
 ```
 
 ### Configuration
@@ -51,7 +60,7 @@ CONNECTOR_GOOGLE_CREDENTIALS_PATH=path/to/credentials.json
 
 ### Database Setup
 
-Initialize the connectors database schema:
+**Note: Docker must be running** - This command runs database migrations in Docker:
 
 ```bash
 cd connectors

@@ -16,19 +16,48 @@
 
 ## Getting Started
 
-🚀 **Ready to start?** See our [Developer Onboarding Guide](docs/onboarding.md) for complete setup instructions.
+### Prerequisites
 
-### Quick Overview
+- **Docker & Docker Compose** - Required for all services
+- **Python 3.12+** - For local tooling
 
-FinAgentX runs entirely in Docker for consistency and proper service orchestration. The onboarding guide covers:
+### Quick Start
 
-- **Prerequisites** (Docker, API keys)
-- **Quick start commands** (`make setup` for first-time, `make up` for restarts)
-- **Service URLs and ports** (API, Keycloak, monitoring dashboards)
-- **Verification steps** to confirm everything is working
+```bash
+# Clone and setup
+git clone git@github.com-personal:yasir-ysq/finagentx.git
+cd finagentx
+
+# First-time setup (5-10 min)
+make setup
+
+# Verify installation
+curl http://localhost:8000/health
+
+# 🎉 All services running!
+```
+
+**What `make setup` does:**
+- Starts all Docker services (API, PostgreSQL, Keycloak, Ollama)
+- Creates database schema
+- Pulls LLM model
+- Configures environment
+
+**Common commands:**
+- `make up` - Start services (after stopping)
+- `make down` - Stop services (data persists)
+- `make ps` - Check service status
+- `make logs` - View logs
+
+📖 **For detailed setup and troubleshooting**, see our [Developer Onboarding Guide](docs/onboarding.md).
 
 ---
 
 ## 📚 Documentation
 
+- **[Developer Onboarding Guide](docs/onboarding.md)** - Complete setup and troubleshooting
 - **[Developer Guide](docs/developer.md)** - API usage, testing, and development workflows
+- **[System Architecture](docs/system-architecture.md)** - Overall system design and components
+- **[Data Architecture](docs/data-architecture.md)** - Data models and storage patterns
+- **[Deployment Architecture](docs/deployment-architecture.md)** - Production deployment guide
+- **[Connectors](connectors/README.md)** - External service integration (Google Drive, Calendar)
