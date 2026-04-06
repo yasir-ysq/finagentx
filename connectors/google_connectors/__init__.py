@@ -1,1 +1,0 @@
-"""Google service connectors."""

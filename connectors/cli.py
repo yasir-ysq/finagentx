@@ -10,9 +10,9 @@ from rich.console import Console
 from rich.logging import RichHandler
 from rich.table import Table
 
-from .config import ConnectorConfig
-from .google_connectors.calendar import GoogleCalendarConnector
-from .google_connectors.drive import GoogleDriveConnector
+from config import ConnectorConfig
+from google_calendar.calendar import GoogleCalendarConnector
+from google_drive.drive import GoogleDriveConnector
 
 # Setup logging
 logging.basicConfig(
@@ -61,7 +61,12 @@ def drive() -> None:
     is_flag=True,
     help="Use OAuth user authentication instead of service account",
 )
-def sync(folder_id: str | None, credentials: str | None, oauth: bool) -> None:
+@click.option(
+    "--user-email",
+    "-u",
+    help="User email for OAuth token storage (required for OAuth mode)",
+)
+def sync(folder_id: str | None, credentials: str | None, oauth: bool, user_email: str | None) -> None:
     """Sync files from Google Drive."""
     config = ConnectorConfig.from_env()
 
@@ -80,6 +85,12 @@ def sync(folder_id: str | None, credentials: str | None, oauth: bool) -> None:
                 style="red",
             )
             sys.exit(1)
+        if not user_email:
+            console.print(
+                "❌ OAuth mode requires --user-email parameter",
+                style="red",
+            )
+            sys.exit(1)
     else:
         if not config.google_credentials_path:
             console.print(
@@ -89,7 +100,7 @@ def sync(folder_id: str | None, credentials: str | None, oauth: bool) -> None:
             sys.exit(1)
 
     try:
-        connector = GoogleDriveConnector(config)
+        connector = GoogleDriveConnector(user_email=user_email, config=config)
         connector.sync()
         connector.close()
         console.print("✅ Google Drive sync completed", style="green")
@@ -105,7 +116,12 @@ def sync(folder_id: str | None, credentials: str | None, oauth: bool) -> None:
     is_flag=True,
     help="Use OAuth user authentication instead of service account",
 )
-def list_files(credentials: str | None, oauth: bool) -> None:
+@click.option(
+    "--user-email",
+    "-u",
+    help="User email for OAuth token storage (required for OAuth mode)",
+)
+def list_files(credentials: str | None, oauth: bool, user_email: str | None) -> None:
     """List all files in Google Drive."""
     config = ConnectorConfig.from_env()
 
@@ -122,6 +138,12 @@ def list_files(credentials: str | None, oauth: bool) -> None:
                 style="red",
             )
             sys.exit(1)
+        if not user_email:
+            console.print(
+                "❌ OAuth mode requires --user-email parameter",
+                style="red",
+            )
+            sys.exit(1)
     else:
         if not config.google_credentials_path:
             console.print(
@@ -131,7 +153,7 @@ def list_files(credentials: str | None, oauth: bool) -> None:
             sys.exit(1)
 
     try:
-        connector = GoogleDriveConnector(config)
+        connector = GoogleDriveConnector(user_email=user_email, config=config)
         # List all files the user/service account can access
         results = (
             connector.service.files()
@@ -202,7 +224,12 @@ def list_files(credentials: str | None, oauth: bool) -> None:
     is_flag=True,
     help="Use OAuth user authentication instead of service account",
 )
-def list_folders(credentials: str | None, oauth: bool) -> None:
+@click.option(
+    "--user-email",
+    "-u",
+    help="User email for OAuth token storage (required for OAuth mode)",
+)
+def list_folders(credentials: str | None, oauth: bool, user_email: str | None) -> None:
     """List all folders in Google Drive."""
     config = ConnectorConfig.from_env()
 
@@ -219,6 +246,12 @@ def list_folders(credentials: str | None, oauth: bool) -> None:
                 style="red",
             )
             sys.exit(1)
+        if not user_email:
+            console.print(
+                "❌ OAuth mode requires --user-email parameter",
+                style="red",
+            )
+            sys.exit(1)
     else:
         if not config.google_credentials_path:
             console.print(
@@ -228,7 +261,7 @@ def list_folders(credentials: str | None, oauth: bool) -> None:
             sys.exit(1)
 
     try:
-        connector = GoogleDriveConnector(config)
+        connector = GoogleDriveConnector(user_email=user_email, config=config)
         folders = connector.list_folders()
         connector.close()
 
@@ -265,7 +298,17 @@ def calendar() -> None:
 @calendar.command(name="sync")
 @click.option("--calendar-id", help="Google Calendar ID to sync (default: primary)")
 @click.option("--credentials", "-c", help="Path to Google credentials JSON file")
-def sync_events(calendar_id: str | None, credentials: str | None) -> None:
+@click.option(
+    "--oauth",
+    is_flag=True,
+    help="Use OAuth user authentication instead of service account",
+)
+@click.option(
+    "--user-email",
+    "-u",
+    help="User email for OAuth token storage (required for OAuth mode)",
+)
+def sync_events(calendar_id: str | None, credentials: str | None, oauth: bool, user_email: str | None) -> None:
     """Sync events from Google Calendar."""
     config = ConnectorConfig.from_env()
 
@@ -273,16 +316,33 @@ def sync_events(calendar_id: str | None, credentials: str | None) -> None:
         config.google_calendar_id = calendar_id
     if credentials:
         config.google_credentials_path = credentials
+    if oauth:
+        config.google_auth_mode = "oauth"
 
-    if not config.google_credentials_path:
-        console.print(
-            "❌ Google credentials path not configured. Set GOOGLE_CREDENTIALS_PATH or use --credentials",
-            style="red",
-        )
-        sys.exit(1)
+    # Validate credentials based on auth mode
+    if config.google_auth_mode == "oauth":
+        if not config.google_oauth_client_id or not config.google_oauth_client_secret:
+            console.print(
+                "❌ OAuth mode requires CONNECTOR_GOOGLE_OAUTH_CLIENT_ID and CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET",
+                style="red",
+            )
+            sys.exit(1)
+        if not user_email:
+            console.print(
+                "❌ OAuth mode requires --user-email parameter",
+                style="red",
+            )
+            sys.exit(1)
+    else:
+        if not config.google_credentials_path:
+            console.print(
+                "❌ Service account mode requires credentials. Set CONNECTOR_GOOGLE_CREDENTIALS_PATH or use --credentials",
+                style="red",
+            )
+            sys.exit(1)
 
     try:
-        connector = GoogleCalendarConnector(config)
+        connector = GoogleCalendarConnector(user_email=user_email, config=config)
         connector.sync()
         connector.close()
         console.print("✅ Google Calendar sync completed", style="green")
@@ -293,22 +353,49 @@ def sync_events(calendar_id: str | None, credentials: str | None) -> None:
 
 @calendar.command(name="list-calendars")
 @click.option("--credentials", "-c", help="Path to Google credentials JSON file")
-def list_calendars(credentials: str | None) -> None:
+@click.option(
+    "--oauth",
+    is_flag=True,
+    help="Use OAuth user authentication instead of service account",
+)
+@click.option(
+    "--user-email",
+    "-u",
+    help="User email for OAuth token storage (required for OAuth mode)",
+)
+def list_calendars(credentials: str | None, oauth: bool, user_email: str | None) -> None:
     """List all accessible calendars."""
     config = ConnectorConfig.from_env()
 
     if credentials:
         config.google_credentials_path = credentials
+    if oauth:
+        config.google_auth_mode = "oauth"
 
-    if not config.google_credentials_path:
-        console.print(
-            "❌ Google credentials path not configured. Set GOOGLE_CREDENTIALS_PATH or use --credentials",
-            style="red",
-        )
-        sys.exit(1)
+    # Validate credentials based on auth mode
+    if config.google_auth_mode == "oauth":
+        if not config.google_oauth_client_id or not config.google_oauth_client_secret:
+            console.print(
+                "❌ OAuth mode requires CONNECTOR_GOOGLE_OAUTH_CLIENT_ID and CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET",
+                style="red",
+            )
+            sys.exit(1)
+        if not user_email:
+            console.print(
+                "❌ OAuth mode requires --user-email parameter",
+                style="red",
+            )
+            sys.exit(1)
+    else:
+        if not config.google_credentials_path:
+            console.print(
+                "❌ Service account mode requires credentials. Set CONNECTOR_GOOGLE_CREDENTIALS_PATH or use --credentials",
+                style="red",
+            )
+            sys.exit(1)
 
     try:
-        connector = GoogleCalendarConnector(config)
+        connector = GoogleCalendarConnector(user_email=user_email, config=config)
         calendars = connector.list_calendars()
         connector.close()
 
@@ -333,7 +420,13 @@ def list_calendars(credentials: str | None) -> None:
 
 @drive.command()
 @click.option("--oauth-client-config", help="Path to Google OAuth client credentials JSON file")
-def auth(oauth_client_config: str | None) -> None:
+@click.option(
+    "--user-email",
+    "-u",
+    required=True,
+    help="User email for OAuth token storage",
+)
+def auth(oauth_client_config: str | None, user_email: str) -> None:
     """Authenticate with Google Drive using OAuth (opens browser)."""
     import os
 
@@ -367,9 +460,10 @@ def auth(oauth_client_config: str | None) -> None:
 
     try:
         console.print("🔐 Starting OAuth authentication flow...", style="cyan")
+        console.print(f"   Authenticating for user: {user_email}\n", style="dim")
         console.print("A browser window will open for Google sign-in.\n", style="dim")
 
-        connector = GoogleDriveConnector(config)
+        connector = GoogleDriveConnector(user_email=user_email, config=config)
         connector.close()
 
         tokens_path = config.google_oauth_tokens_path or "google_oauth_tokens.json"
