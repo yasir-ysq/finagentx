@@ -9,7 +9,7 @@ The connectors system is designed to be:
 - **Independent**: Completely separate from main FinAgentX codebase
 - **Extensible**: Easy to add new connectors following standard patterns
 - **Efficient**: Built-in deduplication and incremental sync
-- **Secure**: Support for OAuth2 and service account authentication
+- **Secure**: OAuth2 authentication with per-user token management
 - **Scalable**: Separate database schema and Docker service
 
 ## Available Connectors
@@ -54,8 +54,14 @@ CONNECTOR_DATABASE_URL=postgresql://postgres:password@localhost:5432/finagentx
 # Index endpoint (FinAgentX API)
 CONNECTOR_INDEX_ENDPOINT=http://localhost:8000
 
+# Google OAuth (register app at https://console.cloud.google.com/apis/credentials)
+CONNECTOR_GOOGLE_AUTH_MODE=oauth
+CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
+CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your-client-secret
+
 # Connector-specific settings (see individual connector READMEs)
-CONNECTOR_GOOGLE_CREDENTIALS_PATH=path/to/credentials.json
+CONNECTOR_GOOGLE_DRIVE_FOLDER_ID=  # Optional: specific folder to sync
+CONNECTOR_GOOGLE_CALENDAR_ID=primary
 ```
 
 ### Database Setup
@@ -250,36 +256,41 @@ class MyServiceConnector(BaseConnector):
         logger.info(f"Indexed item: {item_id}")
 ```
 
-### Authentication Patterns
-
-#### Service Account (Server-to-Server)
-
-```python
-def _setup_client(self):
-    """Setup client with service account."""
-    credentials = ServiceAccountCredentials.from_service_account_file(
-        self.config.credentials_path,
-        scopes=REQUIRED_SCOPES
-    )
-    return build("service", "v1", credentials=credentials)
-```
+### Authentication Pattern
 
 #### OAuth 2.0 (User Authentication)
+
+Connectors use OAuth 2.0 for user authentication. Tokens are stored per user in the database:
 
 ```python
 def _setup_client(self):
     """Setup client with OAuth."""
-    # Load existing tokens or run OAuth flow
+    # Load existing tokens from database or run OAuth flow
     credentials = self._get_oauth_credentials()
     return build("service", "v1", credentials=credentials)
 
 def _get_oauth_credentials(self):
-    """Get OAuth credentials with token refresh."""
-    # Check database for existing tokens
-    # If expired, refresh
-    # If none, run OAuth flow
-    pass
+    """Get OAuth credentials with automatic token refresh."""
+    # 1. Check database for existing tokens (by provider + user_email)
+    tokens = self._load_oauth_tokens_from_db()
+
+    if tokens:
+        credentials = OAuthCredentials.from_authorized_user_info(tokens, SCOPES)
+        # 2. Refresh if expired
+        if credentials.expired and credentials.refresh_token:
+            credentials.refresh(Request())
+            self._save_oauth_tokens_to_db(credentials)
+        return credentials
+
+    # 3. No tokens found - run OAuth consent flow
+    return self._run_oauth_flow()
 ```
+
+**Key Points:**
+- OAuth app credentials (client ID/secret) are configured in `.env`
+- Per-user access tokens are stored in `connectors.oauth_tokens` table
+- Tokens are automatically refreshed when expired
+- Users authenticate once; tokens persist across syncs
 
 ## Database Schema
 
@@ -300,12 +311,18 @@ Stores content hashes for deduplication:
 - `updated_at`: Last update timestamp
 
 ### oauth_tokens
-Stores OAuth tokens for user authentication:
-- `provider`: Service provider (e.g., "google_drive")
-- `user_id`: User identifier
+Stores OAuth tokens per user and provider:
+- `provider`: Service provider (e.g., "google_drive", "google_calendar")
+- `user_email`: User's email address (composite primary key with provider)
 - `access_token`: OAuth access token
-- `refresh_token`: OAuth refresh token
+- `refresh_token`: OAuth refresh token for automatic renewal
+- `client_id`: OAuth client ID used for this token
+- `client_secret`: OAuth client secret used for this token
+- `scopes`: Comma-separated list of granted scopes
 - `expires_at`: Token expiration timestamp
+- `is_active`: Whether the token is currently active
+- `created_at`: When the token was first created
+- `updated_at`: Last update timestamp
 
 ## Adding a New Connector
 
