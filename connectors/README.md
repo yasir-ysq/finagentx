@@ -1,26 +1,36 @@
 # FinAgentX Connectors
 
-A standalone connector system for integrating external services with FinAgentX. This package is completely independent from the main FinAgentX codebase.
+A standalone, extensible connector system for integrating external services with FinAgentX. This package provides a framework for building connectors that sync data from various sources into the FinAgentX knowledge base.
 
-## Features
+## Overview
 
-- **Google Drive Connector**: Sync files and folders from Google Drive
-- **Google Calendar Connector**: Sync events from Google Calendar
-- **Content Deduplication**: SHA-256 hashing to avoid reprocessing unchanged content
-- **Incremental Sync**: State management for efficient incremental updates
-- **Independent Database Schema**: Uses separate `connectors` schema in PostgreSQL
-- **OAuth2 Integration**: Optional OAuth2 authentication support
+The connectors system is designed to be:
 
-## Installation
+- **Independent**: Completely separate from main FinAgentX codebase
+- **Extensible**: Easy to add new connectors following standard patterns
+- **Efficient**: Built-in deduplication and incremental sync
+- **Secure**: Support for OAuth2 and service account authentication
+- **Scalable**: Separate database schema and Docker service
+
+## Available Connectors
+
+Each connector has its own dedicated folder with specific documentation:
+
+- **[Google Drive](./google_drive/README.md)** - Sync files and folders from Google Drive
+- **[Google Calendar](./google_calendar/README.md)** - Sync calendar events
+
+## Quick Start
+
+### Installation
 
 ```bash
 cd connectors
 pip install -e .
 ```
 
-## Configuration
+### Configuration
 
-Create a `.env` file in the `connectors` directory:
+Create a `.env` file:
 
 ```bash
 cp .env.example .env
@@ -32,16 +42,14 @@ Edit `.env` with your configuration:
 # Database (can use same database as main app)
 CONNECTOR_DATABASE_URL=postgresql://postgres:password@localhost:5432/finagentx
 
-# Google API
-CONNECTOR_GOOGLE_CREDENTIALS_PATH=path/to/credentials.json
-CONNECTOR_GOOGLE_DRIVE_FOLDER_ID=your_folder_id
-CONNECTOR_GOOGLE_CALENDAR_ID=primary
-
 # Index endpoint (FinAgentX API)
 CONNECTOR_INDEX_ENDPOINT=http://localhost:8000
+
+# Connector-specific settings (see individual connector READMEs)
+CONNECTOR_GOOGLE_CREDENTIALS_PATH=path/to/credentials.json
 ```
 
-## Database Setup
+### Database Setup
 
 Initialize the connectors database schema:
 
@@ -50,111 +58,339 @@ cd connectors
 make db-migrate
 ```
 
-## Usage
-
-**Note**: All commands should be run from the `connectors` directory.
+### Usage
 
 ```bash
-cd connectors
-```
-
-### Google Drive
-
-```bash
-# List folders
-make list-drive-folders c=path/to/credentials.json
-
-# Sync all files from a folder
-make sync-drive c=path/to/credentials.json
-
-# Sync from specific folder
-python -m connectors drive sync --credentials path/to/creds.json --folder-id folder_id
-```
-
-### Google Calendar
-
-```bash
-# List calendars
-make list-calendars c=path/to/credentials.json
-
-# Sync events
-make sync-calendar c=path/to/credentials.json
-
-# Sync specific calendar
-python -m connectors calendar sync --credentials path/to/creds.json --calendar-id calendar_id
-```
-
-### CLI Commands
-
-```bash
-# Show status
+# Show connector status
 python -m connectors status
 
 # Initialize database
 python -m connectors init-db
 
-# Run migrations
-make db-migrate
+# See individual connector READMEs for specific commands
 ```
 
-## Architecture
+## Integration Patterns
 
-The connectors system is designed to be completely independent:
+All connectors follow standardized patterns to ensure consistency and maintainability.
 
-- **No dependencies on main FinAgentX code** - Uses only its own modules
-- **Separate configuration via `.env` file** - Independent from main app config
-- **Isolated database schema (`connectors`)** - Separate schema in same database
-- **Standalone CLI and package** - Can be installed and run independently
-- **Independent OAuth2 configuration** - Optional auth for API calls
+### Base Connector Architecture
 
-### Adding New Connectors
+Every connector must extend the `BaseConnector` class and implement required methods:
 
-The package is structured to easily add new vendor connectors:
+```python
+from connectors.base import BaseConnector
 
+class MyConnector(BaseConnector):
+    """Connector for MyService."""
+
+    def __init__(self, config=None):
+        super().__init__(config)
+        # Initialize your service client
+        self.client = self._setup_client()
+
+    def sync(self) -> None:
+        """Main sync method - must be implemented."""
+        # 1. Fetch data from external service
+        # 2. Process each item
+        # 3. Check for changes using manifest
+        # 4. Index new/changed content
+        # 5. Update sync state
+        pass
 ```
-connectors/
-├── google_connectors/   # Google-specific connectors
-│   ├── drive.py
-│   └── calendar.py
-├── sap/                 # Future: SAP connectors
-│   ├── __init__.py
-│   └── finance.py
-├── onedrive/            # Future: OneDrive connector
-│   ├── __init__.py
-│   └── sync.py
-└── base.py              # Base connector class
+
+### Core Components
+
+#### 1. ConnectorState - Sync State Management
+
+Stores connector-specific state (sync tokens, timestamps, counters):
+
+```python
+# Get state
+sync_token = self.state.get_state("sync_token")
+last_sync = self.state.get_state("last_sync")
+
+# Set state
+self.state.set_state("sync_token", new_token)
+self.state.set_state("last_sync", datetime.utcnow().isoformat())
 ```
 
-Each connector:
-1. Extends `BaseConnector` from `base.py`
-2. Implements the `sync()` method
-3. Uses `ConnectorState` for sync tokens
-4. Uses `SyncManifest` for content deduplication
-5. Calls `index_content()` to upload to FinAgentX FAISS index
+**Use cases:**
+- Pagination tokens for incremental sync
+- Last sync timestamps
+- Counters (files processed, errors, etc.)
+
+#### 2. SyncManifest - Content Deduplication
+
+Tracks content hashes to avoid reprocessing unchanged data:
+
+```python
+# Check if content changed
+content_id = f"myservice:{item_id}"
+if self.manifest.is_content_changed(content_id, content_bytes):
+    # Content is new or modified - process it
+    self.index_content(content_bytes, metadata)
+else:
+    # Content unchanged - skip
+    logger.debug(f"Item unchanged: {item_id}")
+```
+
+**How it works:**
+- Computes SHA-256 hash of content
+- Compares with stored hash
+- Automatically updates hash if changed
+- Returns `True` if content is new or modified
+
+#### 3. Content Indexing
+
+Send content to FinAgentX for FAISS indexing:
+
+```python
+metadata = {
+    "source": "myservice",
+    "item_id": item_id,
+    "title": item_title,
+    "url": item_url,
+    # ... other metadata
+}
+
+# Index text content
+self.index_content(text_content, metadata)
+
+# Or index binary content
+self.index_content(file_bytes, metadata)
+```
+
+### Standard Connector Pattern
+
+Follow this pattern when implementing a new connector:
+
+```python
+class MyServiceConnector(BaseConnector):
+    """Connector for MyService."""
+
+    def __init__(self, config=None):
+        super().__init__(config)
+        self.client = self._setup_client()
+
+    def _setup_client(self):
+        """Initialize the external service client."""
+        # Setup authentication and return client
+        pass
+
+    def sync(self) -> None:
+        """Sync data from MyService."""
+        logger.info("Starting MyService sync...")
+
+        try:
+            # 1. Get sync state
+            sync_token = self.state.get_state("sync_token")
+
+            # 2. Fetch items (with pagination)
+            items_processed = 0
+            page_token = sync_token
+
+            while True:
+                # Fetch page of items
+                response = self.client.list_items(page_token=page_token)
+                items = response.get("items", [])
+
+                # Process each item
+                for item in items:
+                    self._process_item(item)
+                    items_processed += 1
+
+                # Check for more pages
+                page_token = response.get("nextPageToken")
+                if not page_token:
+                    break
+
+            # 3. Update sync state
+            self.state.set_state("sync_token", page_token or "complete")
+            self.state.set_state("items_synced", str(items_processed))
+
+            logger.info(f"Sync completed. Processed {items_processed} items.")
+
+        except Exception as e:
+            logger.error(f"Sync failed: {e}")
+            raise
+
+    def _process_item(self, item: dict) -> None:
+        """Process a single item."""
+        item_id = item["id"]
+
+        # Get or generate content
+        content = self._get_item_content(item)
+
+        # Check if changed
+        content_id = f"myservice:{item_id}"
+        if not self.manifest.is_content_changed(content_id, content):
+            logger.debug(f"Item unchanged: {item_id}")
+            return
+
+        # Prepare metadata
+        metadata = {
+            "source": "myservice",
+            "item_id": item_id,
+            "title": item.get("title"),
+            # ... other fields
+        }
+
+        # Index the content
+        self.index_content(content, metadata)
+        logger.info(f"Indexed item: {item_id}")
+```
+
+### Authentication Patterns
+
+#### Service Account (Server-to-Server)
+
+```python
+def _setup_client(self):
+    """Setup client with service account."""
+    credentials = ServiceAccountCredentials.from_service_account_file(
+        self.config.credentials_path,
+        scopes=REQUIRED_SCOPES
+    )
+    return build("service", "v1", credentials=credentials)
+```
+
+#### OAuth 2.0 (User Authentication)
+
+```python
+def _setup_client(self):
+    """Setup client with OAuth."""
+    # Load existing tokens or run OAuth flow
+    credentials = self._get_oauth_credentials()
+    return build("service", "v1", credentials=credentials)
+
+def _get_oauth_credentials(self):
+    """Get OAuth credentials with token refresh."""
+    # Check database for existing tokens
+    # If expired, refresh
+    # If none, run OAuth flow
+    pass
+```
 
 ## Database Schema
 
-Uses a separate `connectors` schema with two tables:
+The connectors use a separate `connectors` schema with these tables:
 
-- `connector_state`: Stores sync tokens and state
-- `sync_manifest`: Stores content hashes for deduplication
+### connector_state
+Stores connector-specific state:
+- `connector_name`: Name of the connector class
+- `key`: State key (e.g., "sync_token", "last_sync")
+- `value`: State value (string)
+- `updated_at`: Last update timestamp
+
+### sync_manifest
+Stores content hashes for deduplication:
+- `content_id`: Unique identifier (format: `{source}:{item_id}`)
+- `content_hash`: SHA-256 hash of content
+- `metadata`: JSON metadata about the content
+- `updated_at`: Last update timestamp
+
+### oauth_tokens
+Stores OAuth tokens for user authentication:
+- `provider`: Service provider (e.g., "google_drive")
+- `user_id`: User identifier
+- `access_token`: OAuth access token
+- `refresh_token`: OAuth refresh token
+- `expires_at`: Token expiration timestamp
+
+## Adding a New Connector
+
+Follow these steps to add a new connector:
+
+### 1. Create Connector Folder
+
+```bash
+mkdir connectors/my-service
+cd connectors/my-service
+```
+
+### 2. Create Package Files
+
+```
+my-service/
+├── __init__.py          # Export connector class
+├── connector.py         # Main connector implementation
+└── README.md           # Connector-specific documentation
+```
+
+### 3. Implement Connector Class
+
+In `connector.py`:
+
+```python
+from ..base import BaseConnector
+
+class MyServiceConnector(BaseConnector):
+    def __init__(self, config=None):
+        super().__init__(config)
+        self.client = self._setup_client()
+
+    def _setup_client(self):
+        # Initialize service client
+        pass
+
+    def sync(self) -> None:
+        # Implement sync logic
+        pass
+```
+
+### 4. Add Configuration
+
+Update `config.py` to add connector-specific settings:
+
+```python
+@property
+def myservice_api_key(self) -> str:
+    return os.getenv("CONNECTOR_MYSERVICE_API_KEY", "")
+```
+
+### 5. Add CLI Commands
+
+Update `cli.py` to add commands for your connector:
+
+```python
+@cli.group()
+def myservice():
+    """MyService commands."""
+    pass
+
+@myservice.command()
+def sync():
+    """Sync data from MyService."""
+    connector = MyServiceConnector()
+    connector.sync()
+    connector.close()
+```
+
+### 6. Write Documentation
+
+Create `my-service/README.md` with:
+- Features overview
+- Authentication setup
+- Configuration options
+- Usage examples
+- Troubleshooting guide
+
+### 7. Update Main README
+
+Add your connector to the "Available Connectors" section above.
 
 ## Docker Service
 
-The connector runs as a separate Docker service. From the repo root:
+The connector runs as a separate Docker service:
 
 ```bash
-# Build the connector image
-make connector-build
+# From repo root
+make connector-build      # Build connector image
+make connector-migrate    # Run database migrations
+make up-connector        # Start with connector service
 
-# Run migrations
-make connector-migrate
-
-# Start with connector service
-make up-connector
-
-# Or from connectors/ directory
-cd connectors
+# From connectors/ directory
 make build
 make db-migrate
 ```
@@ -162,10 +398,10 @@ make db-migrate
 ## Development
 
 ```bash
-# Install in development mode (local)
+# Install in development mode
 make install
 
-# Run tests (via Docker)
+# Run tests
 make test
 
 # Format code
@@ -173,4 +409,85 @@ make format
 
 # Lint code
 make lint
+```
+
+## Configuration Reference
+
+### Core Settings
+
+- `CONNECTOR_DATABASE_URL`: PostgreSQL connection string
+- `CONNECTOR_INDEX_ENDPOINT`: FinAgentX API endpoint for indexing
+
+### OAuth2 for FinAgentX API
+
+- `CONNECTOR_OAUTH2_ENABLED`: Enable OAuth2 for API calls (default: false)
+- `CONNECTOR_OAUTH2_CLIENT_ID`: OAuth2 client ID
+- `CONNECTOR_OAUTH2_CLIENT_SECRET`: OAuth2 client secret
+- `KEYCLOAK_URL`: Keycloak server URL
+- `KEYCLOAK_REALM`: Keycloak realm name
+
+### Connector-Specific Settings
+
+See individual connector READMEs for their specific configuration options.
+
+## Best Practices
+
+1. **Incremental Sync**: Always use sync tokens/timestamps to avoid reprocessing
+2. **Content Hashing**: Use `SyncManifest` to detect changes
+3. **Error Handling**: Catch and log errors, don't fail silently
+4. **Pagination**: Handle large datasets with proper pagination
+5. **Rate Limiting**: Respect API rate limits
+6. **Logging**: Use structured logging with appropriate levels
+7. **State Management**: Save state frequently for resumability
+8. **Documentation**: Provide clear setup and troubleshooting guides
+
+## Troubleshooting
+
+### Database Connection Issues
+
+Check `CONNECTOR_DATABASE_URL` is correct and database is accessible.
+
+### Index Endpoint Issues
+
+Verify `CONNECTOR_INDEX_ENDPOINT` points to running FinAgentX API.
+
+### Authentication Failures
+
+See individual connector READMEs for authentication troubleshooting.
+
+## Architecture Diagram
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    External Services                         │
+│  (Google Drive, Calendar, SAP, OneDrive, etc.)              │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     │ API Calls
+                     │
+┌────────────────────▼────────────────────────────────────────┐
+│                  Connector Layer                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
+│  │ Google Drive │  │ Google Cal   │  │ Future       │      │
+│  │ Connector    │  │ Connector    │  │ Connectors   │      │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘      │
+│         │                  │                  │              │
+│         └──────────────────┴──────────────────┘              │
+│                            │                                 │
+│                   ┌────────▼────────┐                        │
+│                   │  BaseConnector  │                        │
+│                   │  - State Mgmt   │                        │
+│                   │  - Deduplication│                        │
+│                   │  - Indexing     │                        │
+│                   └────────┬────────┘                        │
+└────────────────────────────┼────────────────────────────────┘
+                             │
+              ┌──────────────┼──────────────┐
+              │              │              │
+              ▼              ▼              ▼
+    ┌─────────────┐  ┌─────────────┐  ┌─────────────┐
+    │ PostgreSQL  │  │ FinAgentX   │  │ OAuth2      │
+    │ (connectors │  │ API         │  │ (Keycloak)  │
+    │  schema)    │  │ (indexing)  │  │ (optional)  │
+    └─────────────┘  └─────────────┘  └─────────────┘
 ```

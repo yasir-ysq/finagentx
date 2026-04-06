@@ -26,10 +26,12 @@ dependencies = [
 requires-python = ">=3.12"
 
 [project.scripts]
-finagentx-connectors = "connectors.cli:main"
+finagentx-connectors = "cli:main"
 
 [tool.setuptools]
-packages = ["connectors", "connectors.db", "connectors.google_connectors"]
+package-dir = {"" = "."}
+packages = ["db", "google_drive", "google_calendar"]
+py-modules = ["base", "cli", "config", "__init__", "__main__"]
 
 [tool.ruff]
 line-length = 120
