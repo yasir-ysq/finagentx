@@ -63,7 +63,6 @@ class Settings(BaseSettings):
 
     # Secret-file paths (set by Docker Compose secrets or cloud mounts)
     app_db_password_file: str | None = None
-    openai_api_key_file: str | None = None
 
     # --- Storage ---------------------------------------------------
     storage_backend: Literal["local", "s3", "gcs", "azure"] = "local"
@@ -96,7 +95,6 @@ class Settings(BaseSettings):
     llm_model: str = "llama3"
     llm_temperature: float = 0.0
     ollama_base_url: str = "http://ollama:11434"
-    openai_api_key: str = ""
 
     # -----------------------------------------------------------------
     # Resolve *_FILE secrets after all fields are populated
@@ -106,7 +104,6 @@ class Settings(BaseSettings):
         """Read secrets from ``*_FILE`` paths when set (Docker secrets)."""
         _file_fields = {
             "app_db_password": "app_db_password_file",
-            "openai_api_key": "openai_api_key_file",
         }
         for value_field, file_field in _file_fields.items():
             file_path = getattr(self, file_field, None)

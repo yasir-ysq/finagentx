@@ -76,7 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Entrypoint runs Alembic migrations on API startup when `RUN_MIGRATIONS=true`.
 
 #### Docker Secrets (`secrets.example/`)
-- File-based secrets for `pg_password` and `openai_api_key`, mounted at `/run/secrets/`.
+- File-based secrets for `pg_password`, mounted at `/run/secrets/`.
 - `secrets.example/` directory with README for first-time setup.
 - `make init-secrets` target to bootstrap the secrets directory.
 
@@ -84,8 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Excludes `.git`, `data/`, `.venv`, notebooks, etc. from Docker build context.
 
 #### File-Based Secret Resolution (`src/config.py`)
-- `@model_validator` (`_resolve_file_secrets`) reads `APP_DB_PASSWORD_FILE` and `OPENAI_API_KEY_FILE` from Docker secret paths.
-- `openai_api_key` field added to `Settings`.
+- `@model_validator` (`_resolve_file_secrets`) reads `APP_DB_PASSWORD_FILE` from Docker secret paths.
 
 #### FAISS Index Guard (`src/embeddings/retriever.py`)
 - `_ensure_index_exists()` raises `FileNotFoundError` when the index directory is missing or empty.

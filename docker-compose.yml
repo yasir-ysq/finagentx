@@ -301,8 +301,6 @@ services:
 secrets:
   pg_password:
     file: ./secrets/pg_password.txt
-  openai_api_key:
-    file: ./secrets/openai_api_key.txt
   oauth2_client_secret:
     file: ./secrets/oauth2_client_secret.txt
   oauth2_cookie_secret:
