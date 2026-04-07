@@ -270,14 +270,27 @@ services:
       dockerfile: docker/Dockerfile.connector
     env_file:
       - .env
+      - connectors/.env
     environment:
-      CONNECTOR_DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Database connection - built from components using secrets
+      CONNECTOR_PG_HOST: postgres
+      CONNECTOR_PG_PORT: "5432"
+      CONNECTOR_APP_DB_USER: ${APP_DB_USER}
+      CONNECTOR_APP_DB_PASSWORD_FILE: /run/secrets/pg_password
+      CONNECTOR_POSTGRES_DB: ${POSTGRES_DB}
+      # OAuth2 settings - use secret file
       CONNECTOR_OAUTH2_ENABLED: "false"
+      CONNECTOR_OAUTH2_CLIENT_ID: ${OAUTH2_CLIENT_ID}
+      CONNECTOR_OAUTH2_CLIENT_SECRET_FILE: /run/secrets/oauth2_client_secret
+      # Google OAuth credentials - client secret only (client ID is not secret)
+      CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE: /run/secrets/google_oauth_client_secret
     volumes:
       - connector_data:/app/data
       - ./connectors/alembic/versions:/app/connectors/alembic/versions
     secrets:
       - pg_password
+      - oauth2_client_secret
+      - google_oauth_client_secret
     depends_on:
       postgres:
         condition: service_healthy
@@ -294,6 +307,8 @@ secrets:
     file: ./secrets/oauth2_client_secret.txt
   oauth2_cookie_secret:
     file: ./secrets/oauth2_cookie_secret.txt
+  google_oauth_client_secret:
+    file: ./secrets/google_oauth_client_secret.txt
 
 volumes:
   pgdata:
