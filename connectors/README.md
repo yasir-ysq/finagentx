@@ -23,66 +23,84 @@ Each connector has its own dedicated folder with specific documentation:
 
 ### Prerequisites
 
-**Docker is required** - The connectors use PostgreSQL which runs in Docker. Start the main services first:
-
-```bash
-# From repo root - starts PostgreSQL and other services
-make up
-```
-
-### Installation
-
-```bash
-cd connectors
-uv sync
-```
+**Docker is required** - Connectors run as a Docker service alongside the main FinAgentX stack.
 
 ### Configuration
 
-Create a `.env` file:
+**Shared settings** (database, OAuth2, Keycloak) are configured in:
+- Main `.env` file (repo root)
+- `docker-compose.yml` (connector service section)
+
+**Connector-specific settings** only:
+
+1. **Set up Google OAuth client secret** (from repo root):
 
 ```bash
-cp .env.example .env
+# Copy secrets template if not already done
+cp -r secrets.example secrets
+
+# Edit Google OAuth client secret in secrets/
+echo "your-client-secret" > secrets/google_oauth_client_secret.txt
 ```
 
-Edit `.env` with your configuration:
+2. **Configure connector settings**:
 
+```bash
+cp connectors/.env.example connectors/.env
+# Edit connectors/.env to set Google OAuth client ID and other settings
+```
+
+In `connectors/.env`:
 ```env
-# Database (can use same database as main app)
-CONNECTOR_DATABASE_URL=postgresql://postgres:password@localhost:5432/finagentx
-
-# Index endpoint (FinAgentX API)
-CONNECTOR_INDEX_ENDPOINT=http://localhost:8000
-
-# Google OAuth (register app at https://console.cloud.google.com/apis/credentials)
-CONNECTOR_GOOGLE_AUTH_MODE=oauth
 CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
-CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your-client-secret
-
-# Connector-specific settings (see individual connector READMEs)
-CONNECTOR_GOOGLE_DRIVE_FOLDER_ID=  # Optional: specific folder to sync
+CONNECTOR_GOOGLE_DRIVE_FOLDER_ID=  # Optional
 CONNECTOR_GOOGLE_CALENDAR_ID=primary
 ```
 
-### Database Setup
+**Note:**
+- **Google OAuth client ID** is in `connectors/.env` (not a secret, like `OAUTH2_CLIENT_ID`)
+- **Google OAuth client secret** is in `secrets/` directory (Docker secrets pattern)
+- **Database, Keycloak, OAuth2** settings are inherited from main `.env` and `docker-compose.yml`
+- See `@/Users/a80849875/code/finagentx/docker-compose.yml:266-298` for connector service configuration
 
-**Note: Docker must be running** - This command runs database migrations in Docker:
+### Running with Docker (Recommended)
 
 ```bash
-cd connectors
-make db-migrate
+# From repo root
+make connector-build      # Build connector image
+make connector-migrate    # Run database migrations
+make up-connector        # Start all services including connector
+
+# Run connector commands
+docker compose --profile connector run --rm connector python -m connectors status
+
+# See individual connector READMEs for specific sync commands
 ```
 
-### Usage
+### Local Development (Optional)
 
+For local development outside Docker, add these to `connectors/.env`:
+
+```env
+# Override Docker service names with localhost
+CONNECTOR_PG_HOST=localhost
+CONNECTOR_INDEX_ENDPOINT=http://localhost:8000
+CONNECTOR_KEYCLOAK_URL=http://localhost:8080
+
+# Set secrets directly (not using Docker secret files)
+CONNECTOR_APP_DB_PASSWORD=your_db_password
+CONNECTOR_OAUTH2_CLIENT_SECRET=your_oauth_secret
+CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your-client-secret
+
+# Google OAuth client ID (not a secret, always in .env)
+CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
+```
+
+Then install and run:
 ```bash
-# Show connector status
+cd connectors
+uv sync
 python -m connectors status
-
-# Initialize database
-python -m connectors init-db
-
-# See individual connector READMEs for specific commands
 ```
 
 ## Integration Patterns
@@ -408,24 +426,62 @@ Add your connector to the "Available Connectors" section above.
 
 ## Docker Service
 
-The connector runs as a separate Docker service:
+The connector runs as a separate Docker service with the `--profile connector` flag.
+
+### From Repo Root
 
 ```bash
-# From repo root
 make connector-build      # Build connector image
 make connector-migrate    # Run database migrations
-make up-connector        # Start with connector service
+make up-connector        # Start all services + connector
 
-# From connectors/ directory
-make build
-make db-migrate
+# Run connector commands
+docker compose --profile connector run --rm connector <command>
 ```
+
+### From connectors/ Directory
+
+```bash
+make build               # Build connector image
+make db-migrate         # Run database migrations
+
+# Run specific connector commands (see connector-specific READMEs)
+make sync-drive         # Sync Google Drive
+make sync-calendar      # Sync Google Calendar
+```
+
+### Environment Variables in Docker
+
+All shared settings are configured in `docker-compose.yml` connector service:
+- Database connection (via `CONNECTOR_PG_HOST=postgres`, secrets)
+- OAuth2 settings (via main `.env` and secrets)
+- Index endpoint (via `CONNECTOR_INDEX_ENDPOINT`)
+
+See `@/Users/a80849875/code/finagentx/docker-compose.yml:266-295` for full configuration.
 
 ## Development
 
+### Container-based Development (Recommended)
+
 ```bash
-# Install in development mode
-make install
+# Build and run in Docker
+make connector-build
+docker compose --profile connector run --rm connector python -m connectors status
+
+# Run tests in container
+docker compose --profile connector run --rm connector pytest
+```
+
+### Local Development
+
+For local development outside Docker:
+
+```bash
+# Install dependencies
+cd connectors
+uv sync
+
+# Add localhost overrides to connectors/.env (see Configuration Reference above)
 
 # Run tests
 make test
@@ -439,22 +495,51 @@ make lint
 
 ## Configuration Reference
 
-### Core Settings
+### Shared Settings (from main .env and docker-compose.yml)
 
-- `CONNECTOR_DATABASE_URL`: PostgreSQL connection string
-- `CONNECTOR_INDEX_ENDPOINT`: FinAgentX API endpoint for indexing
+**Database** - Set in `docker-compose.yml` connector service:
+- `CONNECTOR_PG_HOST`: postgres (Docker service name)
+- `CONNECTOR_PG_PORT`: 5432
+- `CONNECTOR_APP_DB_USER`: From `APP_DB_USER` in main `.env`
+- `CONNECTOR_POSTGRES_DB`: From `POSTGRES_DB` in main `.env`
+- Password: Via Docker secret `/run/secrets/pg_password`
 
-### OAuth2 for FinAgentX API
+**OAuth2/Keycloak** - Set in `docker-compose.yml` and main `.env`:
+- `CONNECTOR_OAUTH2_ENABLED`: false (set in docker-compose)
+- `CONNECTOR_OAUTH2_CLIENT_ID`: From `OAUTH2_CLIENT_ID` in main `.env`
+- `CONNECTOR_KEYCLOAK_URL`: http://keycloak:8080 (Docker service)
+- `CONNECTOR_KEYCLOAK_REALM`: From `KEYCLOAK_REALM` in main `.env`
+- Client secret: Via Docker secret `/run/secrets/oauth2_client_secret`
 
-- `CONNECTOR_OAUTH2_ENABLED`: Enable OAuth2 for API calls (default: false)
-- `CONNECTOR_OAUTH2_CLIENT_ID`: OAuth2 client ID
-- `CONNECTOR_OAUTH2_CLIENT_SECRET`: OAuth2 client secret
-- `KEYCLOAK_URL`: Keycloak server URL
-- `KEYCLOAK_REALM`: Keycloak realm name
+**Index Endpoint** - Set in `docker-compose.yml`:
+- `CONNECTOR_INDEX_ENDPOINT`: http://api:8000 (Docker service)
 
 ### Connector-Specific Settings
 
-See individual connector READMEs for their specific configuration options.
+**Google OAuth** (for user authentication):
+- `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID`: Set in `connectors/.env` (not a secret, like `OAUTH2_CLIENT_ID`)
+- `CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE`: /run/secrets/google_oauth_client_secret (set in docker-compose)
+- Client secret stored in `secrets/google_oauth_client_secret.txt`
+- `CONNECTOR_GOOGLE_AUTH_MODE`: oauth (set in connectors/.env)
+- `CONNECTOR_GOOGLE_OAUTH_CLIENT_CONFIG_PATH`: Optional JSON config path
+
+**Google Drive** (connectors/.env):
+- `CONNECTOR_GOOGLE_DRIVE_FOLDER_ID`: Optional folder ID to sync
+
+**Google Calendar** (connectors/.env):
+- `CONNECTOR_GOOGLE_CALENDAR_ID`: Calendar ID (default: primary)
+
+### Local Development Overrides
+
+Add these to `connectors/.env` when running outside Docker:
+- `CONNECTOR_PG_HOST=localhost`
+- `CONNECTOR_INDEX_ENDPOINT=http://localhost:8000`
+- `CONNECTOR_KEYCLOAK_URL=http://localhost:8080`
+- `CONNECTOR_APP_DB_PASSWORD=your_password`
+- `CONNECTOR_OAUTH2_CLIENT_SECRET=your_oauth_secret`
+- `CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your-google-secret`
+
+Note: `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID` is always in `connectors/.env` (not a secret)
 
 ## Best Practices
 

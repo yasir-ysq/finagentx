@@ -3,18 +3,44 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
 
 
 class ConnectorConfig(BaseSettings):
     """Configuration for connectors."""
 
-    # Database settings (inherit from main app)
+    # Database settings
     database_url: str = Field(
-        default="postgresql://postgres:password@localhost:5432/finagentx",
-        description="Database connection URL",
+        default="postgresql://postgres:password@postgres:5432/finagentx",
+        description="Database connection URL (can be built from components)",
+    )
+    # Database components (for building URL from secrets)
+    pg_host: str = Field(
+        default="postgres",
+        description="PostgreSQL host",
+    )
+    pg_port: int = Field(
+        default=5432,
+        description="PostgreSQL port",
+    )
+    app_db_user: str = Field(
+        default="finagentx_app_user",
+        description="Database user",
+    )
+    app_db_password: str = Field(
+        default="",
+        description="Database password (prefer using app_db_password_file)",
+    )
+    app_db_password_file: str | None = Field(
+        default=None,
+        description="Path to file containing database password (Docker secrets)",
+    )
+    postgres_db: str = Field(
+        default="finagentx",
+        description="Database name",
     )
 
     # OAuth2 settings (inherit from main app)
@@ -28,17 +54,21 @@ class ConnectorConfig(BaseSettings):
     )
 
     # Connector-specific OAuth2
-    connector_oauth2_enabled: bool = Field(
+    oauth2_enabled: bool = Field(
         default=False,
         description="Enable OAuth2 authentication for connectors",
     )
-    connector_oauth2_client_id: str = Field(
-        default="finagentx-api",
+    oauth2_client_id: str = Field(
+        default="finagentx-api-client",
         description="OAuth2 client ID for connectors",
     )
-    connector_oauth2_client_secret: str = Field(
+    oauth2_client_secret: str = Field(
         default="",
-        description="OAuth2 client secret for connectors",
+        description="OAuth2 client secret (prefer using oauth2_client_secret_file)",
+    )
+    oauth2_client_secret_file: str | None = Field(
+        default=None,
+        description="Path to file containing OAuth2 client secret (Docker secrets)",
     )
 
     # Google API settings
@@ -52,11 +82,15 @@ class ConnectorConfig(BaseSettings):
     )
     google_oauth_client_id: str = Field(
         default="",
-        description="Google OAuth client ID (for OAuth mode)",
+        description="Google OAuth client ID (not a secret, can be in .env)",
     )
     google_oauth_client_secret: str = Field(
         default="",
-        description="Google OAuth client secret (for OAuth mode)",
+        description="Google OAuth client secret (prefer using google_oauth_client_secret_file)",
+    )
+    google_oauth_client_secret_file: str | None = Field(
+        default=None,
+        description="Path to file containing Google OAuth client secret (Docker secrets)",
     )
     google_oauth_client_config_path: str = Field(
         default="",
@@ -86,6 +120,31 @@ class ConnectorConfig(BaseSettings):
         case_sensitive = False
         extra = "ignore"
 
+    @model_validator(mode="after")
+    def _resolve_file_secrets(self) -> "ConnectorConfig":
+        """Read secrets from *_FILE paths when set (Docker secrets pattern)."""
+        # Map value fields to their corresponding *_FILE fields
+        _file_fields = {
+            "app_db_password": "app_db_password_file",
+            "oauth2_client_secret": "oauth2_client_secret_file",
+            "google_oauth_client_secret": "google_oauth_client_secret_file",
+        }
+        for value_field, file_field in _file_fields.items():
+            file_path = getattr(self, file_field, None)
+            if file_path and Path(file_path).is_file():
+                secret = Path(file_path).read_text().strip()
+                object.__setattr__(self, value_field, secret)
+
+        # Build database_url from components if password was loaded from file
+        if self.app_db_password and not self.database_url.startswith("postgresql://"):
+            database_url = (
+                f"postgresql://{self.app_db_user}:{self.app_db_password}"
+                f"@{self.pg_host}:{self.pg_port}/{self.postgres_db}"
+            )
+            object.__setattr__(self, "database_url", database_url)
+
+        return self
+
     @classmethod
     def from_env(cls) -> ConnectorConfig:
         """Load configuration from environment variables."""
@@ -102,3 +161,7 @@ class ConnectorConfig(BaseSettings):
                 break
 
         return cls(_env_file=env_file if env_file else None)
+
+
+# Global config instance
+config = ConnectorConfig.from_env()
