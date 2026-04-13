@@ -173,7 +173,7 @@ connector-build:
 	$(DC) --profile connector build connector
 
 connector-migrate:
-	$(DC) --profile connector run --rm connector python -m alembic upgrade head
+	$(DC) --profile connector run --rm connector alembic upgrade head
 
 # ── OAuth2 / Keycloak ─────────────────────────────────
 # Fetch an access token using the client-credentials grant.

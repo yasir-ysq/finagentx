@@ -13,7 +13,7 @@ import httpx
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from .config import ConnectorConfig
+from config import ConnectorConfig
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +122,7 @@ class BaseConnector(ABC):
 
         # Setup HTTP client with OAuth2 if enabled
         self.http_client = httpx.Client()
-        if self.config.connector_oauth2_enabled:
+        if self.config.oauth2_enabled:
             self._setup_oauth2()
 
     def _setup_oauth2(self) -> None:

@@ -17,7 +17,8 @@ help:
 	@echo "FinAgentX Connectors - Available commands:"
 	@echo ""
 	@echo "Setup:"
-	@echo "  build            Build connector Docker image"
+	@echo "  build                Build connector Docker image"
+	@echo "  google-oauth-setup   Set up Google OAuth tokens (run locally)"
 	@echo ""
 	@echo "Database:"
 	@echo "  db-migrate       Run database migrations"
@@ -42,9 +43,10 @@ help:
 	@echo "  test             Run tests"
 	@echo ""
 	@echo "Examples:"
-	@echo "  make build                    # Build the connector image"
-	@echo "  make db-migrate               # Run migrations"
-	@echo "  make sync-drive c=creds.json  # Sync with credentials"
+	@echo "  make build                            # Build the connector image"
+	@echo "  make google-oauth-setup email=you@gmail.com  # Set up OAuth"
+	@echo "  make db-migrate                       # Run migrations"
+	@echo "  make sync-drive c=creds.json          # Sync with credentials"
 
 # ── Setup ─────────────────────────────────────────────────────
 
@@ -52,39 +54,56 @@ build:
 	@echo "Building connector Docker image..."
 	$(DC) build connector
 
+google-oauth-setup:
+	@echo "Setting up Google OAuth tokens in PostgreSQL..."
+	@if [ -z "$(email)" ]; then \
+		echo "Error: Please provide email parameter"; \
+		echo "Usage: make google-oauth-setup email=your@email.com [provider=google|google_drive|google_calendar]"; \
+		exit 1; \
+	fi
+	@echo "This will open a browser for Google sign-in."
+	@echo "Make sure you have client_secret.json in the connectors directory."
+	@echo "Tokens will be stored in PostgreSQL database."
+	@echo ""
+	@if [ -n "$(provider)" ]; then \
+		uv run python scripts/google_oauth_setup.py --user-email "$(email)" --provider "$(provider)"; \
+	else \
+		uv run python scripts/google_oauth_setup.py --user-email "$(email)" --provider google; \
+	fi
+
 
 # ── Database Operations ───────────────────────────────────────
 
 db-migrate:
 	@echo "Running database migrations..."
-	$(RUN) python -m alembic upgrade head
+	$(RUN) alembic upgrade head
 
 db-downgrade:
 	@echo "Downgrading migration..."
 	@read -p "Enter revision (default: -1): " rev; \
-	$(RUN) python -m alembic downgrade $${rev:--1}
+	$(RUN) alembic downgrade $${rev:--1}
 
 db-history:
 	@echo "Showing migration history..."
-	$(RUN) python -m alembic history --verbose
+	$(RUN) alembic history --verbose
 
 db-current:
 	@echo "Showing current migration..."
-	$(RUN) python -m alembic current
+	$(RUN) alembic current
 
 db-check:
 	@echo "Checking model sync..."
-	$(RUN) python -m alembic check
+	$(RUN) alembic check
 
 db-migration:
 	@echo "Creating new migration..."
 	@read -p "Enter migration message: " msg; \
 	$(RUN) -v "$$(pwd)/alembic/versions:/app/connectors/alembic/versions" \
-		python -m alembic revision --autogenerate -m "$$msg"
+		alembic revision --autogenerate -m "$$msg"
 
 db-stamp:
 	@echo "Stamping database at head..."
-	$(RUN) python -m alembic stamp head
+	$(RUN) alembic stamp head
 
 # ── Google Drive Operations ───────────────────────────────────
 

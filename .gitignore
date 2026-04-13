@@ -21,10 +21,6 @@ ENV/
 # Secrets (file-based, created by `make init-secrets`)
 secrets/
 
-# OAuth tokens (generated at runtime, contain sensitive credentials)
-*_oauth_tokens.json
-google_oauth_tokens.json
-
 # Data directories (mounted via Docker volumes)
 data/
 

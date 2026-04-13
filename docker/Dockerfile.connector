@@ -15,6 +15,15 @@ WORKDIR /app/connectors
 # Copy connector dependency metadata for layer caching
 COPY connectors/pyproject.toml connectors/uv.lock* ./
 
+# Copy connector source files needed for package build
+COPY connectors/base.py connectors/cli.py connectors/config.py connectors/__init__.py connectors/__main__.py ./
+COPY connectors/db/ ./db/
+COPY connectors/google_drive/ ./google_drive/
+COPY connectors/google_calendar/ ./google_calendar/
+
+# Copy shared utilities for connector to use
+COPY shared/ /app/shared/
+
 # Create venv and install connector deps
 RUN uv sync --no-dev --frozen || uv sync --no-dev
 
@@ -41,13 +50,16 @@ COPY --from=builder /app/connectors/.venv /app/connectors/.venv
 # Copy connector source code
 COPY connectors/ ./
 
+# Copy shared utilities for connector to use
+COPY shared/ /app/shared/
+
 # Create directories for data volumes
 RUN mkdir -p /app/data && \
     chown -R appuser:appuser /app
 
 # Put the venv on PATH
 ENV PATH="/app/connectors/.venv/bin:$PATH" \
-    PYTHONPATH="/app/connectors" \
+    PYTHONPATH="/app:/app/connectors" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 

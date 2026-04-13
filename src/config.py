@@ -8,6 +8,8 @@ from typing import Literal
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from shared import build_database_url, resolve_password_from_file
+
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -102,14 +104,9 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _resolve_file_secrets(self) -> "Settings":
         """Read secrets from ``*_FILE`` paths when set (Docker secrets)."""
-        _file_fields = {
-            "app_db_password": "app_db_password_file",
-        }
-        for value_field, file_field in _file_fields.items():
-            file_path = getattr(self, file_field, None)
-            if file_path and Path(file_path).is_file():
-                secret = Path(file_path).read_text().strip()
-                object.__setattr__(self, value_field, secret)
+        self.app_db_password = resolve_password_from_file(
+            self.app_db_password, self.app_db_password_file
+        )
         return self
 
     @cached_property
@@ -117,9 +114,12 @@ class Settings(BaseSettings):
         """Return DATABASE_URL if set, else build from PG_*/APP_DB_* vars."""
         if self.database_url:
             return self.database_url
-        return (
-            f"postgresql://{self.app_db_user}:{self.app_db_password}"
-            f"@{self.pg_host}:{self.pg_port}/finagentx_{self.finagentx_env}"
+        return build_database_url(
+            user=self.app_db_user,
+            password=self.app_db_password,
+            host=self.pg_host,
+            port=self.pg_port,
+            database=f"finagentx_{self.finagentx_env}",
         )
 
 
