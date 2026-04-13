@@ -26,8 +26,8 @@ def read_secret(env_var: str, default: str = "") -> str:
       3. If neither is set, return *default*.
 
     This follows the convention used by the official Docker images (e.g.
-    ``POSTGRES_PASSWORD_FILE``) and works identically in local dev, Docker
-    Compose, and cloud-managed secret mounts.
+    ``POSTGRES_PASSWORD_FILE``) and works identically in Docker Compose
+    and cloud-managed secret mounts.
     """
     file_path = os.getenv(f"{env_var}_FILE")
     if file_path:

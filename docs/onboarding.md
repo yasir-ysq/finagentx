@@ -6,8 +6,7 @@ Welcome to FinAgentX! This guide gets you up and running with a working API.
 
 ## 📋 Prerequisites
 
-- **Docker & Docker Compose** - Required for local development
-- **Python 3.12+** - For local tooling
+- **Docker & Docker Compose** - Required for running FinAgentX
 
 ---
 
@@ -18,12 +17,9 @@ Welcome to FinAgentX! This guide gets you up and running with a working API.
 git clone git@github.com-personal:yasir-ysq/finagentx.git
 cd finagentx
 
-# Install dependencies (1-2 min)
-make install
-
 # Setup environment (creates from templates)
-make env            # .env.example → .env
-make init-secrets   # secrets.example/ → secrets/
+cp .env.example .env
+cp -r secrets.example secrets
 # Note: Default values work out-of-the-box
 
 # First-time setup: starts services, creates database, pulls LLM model (5-10 min)

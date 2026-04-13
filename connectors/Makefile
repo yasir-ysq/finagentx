@@ -4,7 +4,7 @@
 # Most commands run via Docker using the dedicated connector image.
 # ============================================================
 
-.PHONY: help install build db-migrate db-migration db-downgrade db-history db-current db-check db-stamp sync-drive sync-calendar clean test
+.PHONY: help build db-migrate db-migration db-downgrade db-history db-current db-check db-stamp sync-drive sync-calendar clean test
 
 # ── Docker Compose shorthand (must run from repo root) ─────────
 SHELL    := /bin/bash
@@ -18,11 +18,10 @@ help:
 	@echo ""
 	@echo "Setup:"
 	@echo "  build            Build connector Docker image"
-	@echo "  install          Install dependencies (local dev)"
 	@echo ""
 	@echo "Database:"
 	@echo "  db-migrate       Run database migrations"
-	@echo "  db-migration     Create new migration (local)"
+	@echo "  db-migration     Create new migration"
 	@echo "  db-downgrade     Downgrade one migration"
 	@echo "  db-history       Show migration history"
 	@echo "  db-current       Show current revision"
@@ -53,9 +52,6 @@ build:
 	@echo "Building connector Docker image..."
 	$(DC) build connector
 
-install:
-	@echo "Installing dependencies (local dev)..."
-	uv sync
 
 # ── Database Operations ───────────────────────────────────────
 
@@ -81,9 +77,10 @@ db-check:
 	$(RUN) python -m alembic check
 
 db-migration:
-	@echo "Creating new migration (local)..."
+	@echo "Creating new migration..."
 	@read -p "Enter migration message: " msg; \
-	uv run python -m alembic revision --autogenerate -m "$$msg"
+	$(RUN) -v "$$(pwd)/alembic/versions:/app/connectors/alembic/versions" \
+		python -m alembic revision --autogenerate -m "$$msg"
 
 db-stamp:
 	@echo "Stamping database at head..."
@@ -159,16 +156,12 @@ test-coverage:
 
 # ── Local Development ─────────────────────────────────────────
 
-dev-setup:
-	@echo "Setting up local development..."
-	uv sync
-	@echo "Done! Run 'make db-migrate' to apply migrations."
 
 lint:
 	@echo "Running linter..."
-	uv run ruff check .
-	uv run ruff format --check .
+	$(RUN) ruff check .
+	$(RUN) ruff format --check .
 
 format:
 	@echo "Formatting code..."
-	uv run ruff format .
+	$(RUN) ruff format .

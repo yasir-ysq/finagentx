@@ -19,7 +19,6 @@
 ### Prerequisites
 
 - **Docker & Docker Compose** - Required for all services
-- **Python 3.12+** - For local tooling
 
 ### Quick Start
 

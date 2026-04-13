@@ -25,8 +25,11 @@ When users authenticate through the browser, they grant consent to access their 
 3. Set environment variables:
 
 ```bash
-export CONNECTOR_GOOGLE_OAUTH_CLIENT_ID="your_client_id"
-export CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET="your_client_secret"
+# In connectors/.env file
+CONNECTOR_GOOGLE_OAUTH_CLIENT_ID="your_client_id"
+
+# In secrets/google_oauth_client_secret.txt (Docker secrets pattern)
+your_client_secret
 ```
 
 #### First-time Authentication
@@ -34,7 +37,11 @@ export CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET="your_client_secret"
 Run the auth command to authenticate (opens browser):
 
 ```bash
-python -m connectors drive auth --user-email your-email@example.com
+# From repo root
+docker compose --profile connector run --rm connector python -m connectors drive auth --user-email your-email@example.com
+
+# Or from connectors/ directory
+make drive-auth user-email=your-email@example.com
 ```
 
 This will:
@@ -45,17 +52,17 @@ This will:
 #### Usage
 
 ```bash
-# List files
-python -m connectors drive list-files --oauth --user-email your-email@example.com
+# From repo root
+docker compose --profile connector run --rm connector python -m connectors drive list-files --oauth --user-email your-email@example.com
 
-# List folders
-python -m connectors drive list-folders --oauth --user-email your-email@example.com
+# From connectors/ directory
+make list-drive-files user-email=your-email@example.com
 
 # Sync files
-python -m connectors drive sync --oauth --user-email your-email@example.com
+docker compose --profile connector run --rm connector python -m connectors drive sync --oauth --user-email your-email@example.com
 
 # Sync specific folder
-python -m connectors drive sync --oauth --user-email your-email@example.com --folder-id YOUR_FOLDER_ID
+docker compose --profile connector run --rm connector python -m connectors drive sync --oauth --user-email your-email@example.com --folder-id YOUR_FOLDER_ID
 ```
 
 ### 2. Service Account (Application Authentication)
@@ -90,19 +97,22 @@ export CONNECTOR_GOOGLE_CREDENTIALS_PATH="/path/to/service-account-key.json"
 #### Usage
 
 ```bash
-# List folders
-python -m connectors drive list-folders --credentials /path/to/key.json
+# From repo root
+docker compose --profile connector run --rm connector python -m connectors drive list-folders --credentials /path/to/key.json
+
+# From connectors/ directory
+make list-drive-folders c=/path/to/key.json
 
 # Sync files
-python -m connectors drive sync --credentials /path/to/key.json
+docker compose --profile connector run --rm connector python -m connectors drive sync --credentials /path/to/key.json
 
 # Sync specific folder
-python -m connectors drive sync --credentials /path/to/key.json --folder-id YOUR_FOLDER_ID
+docker compose --profile connector run --rm connector python -m connectors drive sync --credentials /path/to/key.json --folder-id YOUR_FOLDER_ID
 ```
 
 ## Configuration
 
-Set these in your `.env` file or environment:
+Set these in your `connectors/.env` file or environment:
 
 ```bash
 # Required: Database connection
@@ -117,7 +127,8 @@ CONNECTOR_GOOGLE_CREDENTIALS_PATH=/path/to/service-account.json
 
 # Method 2: OAuth 2.0
 CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your_client_id
-CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your_client_secret
+# Client secret is read from secrets/google_oauth_client_secret.txt (Docker secrets pattern)
+# For local dev: CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your_client_secret
 CONNECTOR_GOOGLE_OAUTH_TOKENS_PATH=google_oauth_tokens.json  # Optional, defaults to this
 
 # Optional: Specific folder to sync (defaults to root)

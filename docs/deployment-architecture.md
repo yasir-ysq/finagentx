@@ -92,33 +92,33 @@ flowchart LR
 
 | Environment | Purpose | Infrastructure | Data |
 |-------------|---------|----------------|------|
-| **Local** | Development | docker-compose | SQLite or local Postgres |
+| **Local** | Development | docker-compose | Containerized Postgres |
 | **CI** | Testing | GitHub Actions | Ephemeral Postgres |
 | **Staging** | Pre-production | Same as prod (smaller) | Anonymized prod data |
 | **Production** | Live | Full infrastructure | Real data |
 
 ### Local Development
 
+All local development happens inside Docker containers. No local Python installation required.
+
 ```bash
 # Start all services
 make up
 
-# Start with hot reload
-make dev
-
 # View logs
 make logs
+
+# Run commands inside containers
+make shell  # Open shell in API container
 ```
 
 ```yaml
-# docker-compose.override.yml (local only)
+# docker-compose.override.yml (optional local overrides)
 services:
   api:
-    volumes:
-      - ./src:/app/src:ro
     environment:
-      - OAUTH2_ENABLED=false
-      - DEBUG=true
+      - OAUTH2_ENABLED=false  # Disable auth for local dev
+      - LOG_LEVEL=DEBUG
 ```
 
 ### Environment Variables

@@ -162,7 +162,6 @@ services:
       APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD_FILE: /run/secrets/pg_password
       PG_SUPERUSER_PASSWORD_FILE: /run/secrets/pg_password
-      OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
       REDIS_URL: ${REDIS_URL}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
@@ -173,7 +172,6 @@ services:
       - faiss_index:/app/data/faiss_index
     secrets:
       - pg_password
-      - openai_api_key
     depends_on:
       postgres:
         condition: service_healthy
@@ -220,7 +218,6 @@ services:
       PG_PORT: "5432"
       APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD_FILE: /run/secrets/pg_password
-      OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
       REDIS_URL: ${REDIS_URL}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
@@ -229,7 +226,6 @@ services:
       - faiss_index:/app/data/faiss_index
     secrets:
       - pg_password
-      - openai_api_key
     depends_on:
       postgres:
         condition: service_healthy
@@ -284,6 +280,10 @@ services:
       CONNECTOR_OAUTH2_CLIENT_SECRET_FILE: /run/secrets/oauth2_client_secret
       # Google OAuth credentials - client secret only (client ID is not secret)
       CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE: /run/secrets/google_oauth_client_secret
+      # OAuth callback URL for browser authentication
+      CONNECTOR_OAUTH_CALLBACK_URL: http://localhost:8080
+    ports:
+      - "${CONNECTOR_OAUTH_PORT_PUBLISH:-8080}:8080"  # OAuth callback port
     volumes:
       - connector_data:/app/data
       - ./connectors/alembic/versions:/app/connectors/alembic/versions

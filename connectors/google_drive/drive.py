@@ -127,13 +127,14 @@ class GoogleDriveConnector(BaseConnector):
                 "client_secret": client_secret,
                 "auth_uri": "https://accounts.google.com/o/oauth2/auth",
                 "token_uri": "https://oauth2.googleapis.com/token",
-                "redirect_uris": ["http://localhost"],
+                "redirect_uris": [self.config.oauth_callback_url or "http://localhost:8080"],
             }
         }
 
         try:
             flow = InstalledAppFlow.from_client_config(client_config, DRIVE_SCOPES)
-            credentials = flow.run_local_server(port=0)
+            # Use a specific port that matches our Docker port mapping
+            credentials = flow.run_local_server(port=8080, bind_addr="0.0.0.0")
 
             # Save tokens for future use
             tokens_path = self.config.google_oauth_tokens_path or "google_oauth_tokens.json"
