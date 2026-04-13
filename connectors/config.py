@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
+from shared import build_database_url, resolve_password_from_file
 
 
 class ConnectorConfig(BaseSettings):
@@ -92,14 +92,6 @@ class ConnectorConfig(BaseSettings):
         default=None,
         description="Path to file containing Google OAuth client secret (Docker secrets)",
     )
-    google_oauth_client_config_path: str = Field(
-        default="",
-        description="Path to Google OAuth client credentials JSON file (alternative to client_id/secret)",
-    )
-    google_oauth_tokens_path: str = Field(
-        default="",
-        description="Path to stored OAuth tokens JSON file (for OAuth mode)",
-    )
     google_drive_folder_id: str = Field(
         default="",
         description="Google Drive folder ID to sync from",
@@ -127,23 +119,27 @@ class ConnectorConfig(BaseSettings):
     @model_validator(mode="after")
     def _resolve_file_secrets(self) -> "ConnectorConfig":
         """Read secrets from *_FILE paths when set (Docker secrets pattern)."""
-        # Map value fields to their corresponding *_FILE fields
-        _file_fields = {
-            "app_db_password": "app_db_password_file",
-            "oauth2_client_secret": "oauth2_client_secret_file",
-            "google_oauth_client_secret": "google_oauth_client_secret_file",
-        }
-        for value_field, file_field in _file_fields.items():
-            file_path = getattr(self, file_field, None)
-            if file_path and Path(file_path).is_file():
-                secret = Path(file_path).read_text().strip()
-                object.__setattr__(self, value_field, secret)
+        # Resolve database password from file
+        self.app_db_password = resolve_password_from_file(self.app_db_password, self.app_db_password_file)
+
+        # Resolve OAuth2 client secret from file
+        self.oauth2_client_secret = resolve_password_from_file(
+            self.oauth2_client_secret, self.oauth2_client_secret_file
+        )
+
+        # Resolve Google OAuth client secret from file
+        self.google_oauth_client_secret = resolve_password_from_file(
+            self.google_oauth_client_secret, self.google_oauth_client_secret_file
+        )
 
         # Build database_url from components if password was loaded from file
         if self.app_db_password and not self.database_url.startswith("postgresql://"):
-            database_url = (
-                f"postgresql://{self.app_db_user}:{self.app_db_password}"
-                f"@{self.pg_host}:{self.pg_port}/{self.postgres_db}"
+            database_url = build_database_url(
+                user=self.app_db_user,
+                password=self.app_db_password,
+                host=self.pg_host,
+                port=self.pg_port,
+                database=self.postgres_db,
             )
             object.__setattr__(self, "database_url", database_url)
 

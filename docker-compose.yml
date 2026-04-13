@@ -269,6 +269,7 @@ services:
       - connectors/.env
     environment:
       # Database connection - built from components using secrets
+      CONNECTOR_DATABASE_URL: ""
       CONNECTOR_PG_HOST: postgres
       CONNECTOR_PG_PORT: "5432"
       CONNECTOR_APP_DB_USER: ${APP_DB_USER}
@@ -281,9 +282,9 @@ services:
       # Google OAuth credentials - client secret only (client ID is not secret)
       CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE: /run/secrets/google_oauth_client_secret
       # OAuth callback URL for browser authentication
-      CONNECTOR_OAUTH_CALLBACK_URL: http://localhost:8080
+      CONNECTOR_OAUTH_CALLBACK_URL: http://localhost:8082
     ports:
-      - "${CONNECTOR_OAUTH_PORT_PUBLISH:-8080}:8080"  # OAuth callback port
+      - "${CONNECTOR_OAUTH_PORT_PUBLISH:-8082}:8080"  # OAuth callback port
     volumes:
       - connector_data:/app/data
       - ./connectors/alembic/versions:/app/connectors/alembic/versions

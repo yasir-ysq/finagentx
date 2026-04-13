@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 from datetime import datetime, timedelta
@@ -11,7 +10,6 @@ from typing import Any
 from google.auth import default
 from google.oauth2.credentials import Credentials as OAuthCredentials
 from google.oauth2.service_account import Credentials as ServiceAccountCredentials
-from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
@@ -73,7 +71,7 @@ class GoogleCalendarConnector(BaseConnector):
 
     def _setup_oauth_credentials(self) -> OAuthCredentials | None:
         """Setup credentials using OAuth user consent flow."""
-        # Try to load existing tokens from database first
+        # Load existing tokens from database
         tokens = self._load_oauth_tokens_from_db()
         if tokens:
             logger.info("Loading existing OAuth tokens from database")
@@ -86,81 +84,12 @@ class GoogleCalendarConnector(BaseConnector):
                 self._save_oauth_tokens_to_db(credentials)
             return credentials
 
-        # Fallback to file (for development)
-        tokens_path = self.config.google_oauth_tokens_path or "google_oauth_tokens.json"
-        if os.path.exists(tokens_path):
-            logger.info("Loading existing OAuth tokens from file")
-            credentials = OAuthCredentials.from_authorized_user_file(tokens_path, CALENDAR_SCOPES)
-            # Refresh if expired and save to database
-            if credentials and credentials.expired and credentials.refresh_token:
-                from google.auth.transport.requests import Request
-
-                credentials.refresh(Request())
-                self._save_oauth_tokens_to_db(credentials)
-            return credentials
-
-        # No existing tokens - need to run OAuth flow
-        logger.info("No OAuth tokens found, initiating OAuth flow")
-        return self._run_oauth_flow()
-
-    def _run_oauth_flow(self) -> OAuthCredentials | None:
-        """Run the OAuth consent flow to get user credentials."""
-        # Check for OAuth client credentials
-        client_id = self.config.google_oauth_client_id
-        client_secret = self.config.google_oauth_client_secret
-
-        if not client_id or not client_secret:
-            logger.error(
-                "OAuth mode requires CONNECTOR_GOOGLE_OAUTH_CLIENT_ID and "
-                "CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET to be set"
-            )
-            return None
-
-        logger.info(f"Using OAuth Client ID: {client_id[:20]}...")
-        logger.info(f"OAuth Client Secret configured: {'Yes' if client_secret else 'No'}")
-
-        # Build client config for OAuth flow
-        client_config = {
-            "installed": {
-                "client_id": client_id,
-                "client_secret": client_secret,
-                "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-                "token_uri": "https://oauth2.googleapis.com/token",
-                "redirect_uris": ["http://localhost"],
-            }
-        }
-
-        try:
-            flow = InstalledAppFlow.from_client_config(client_config, CALENDAR_SCOPES)
-            credentials = flow.run_local_server(port=0)
-
-            # Save tokens for future use
-            tokens_path = self.config.google_oauth_tokens_path or "google_oauth_tokens.json"
-            self._save_oauth_tokens(credentials, tokens_path)
-            logger.info(f"OAuth tokens saved to {tokens_path}")
-
-            return credentials
-        except Exception as e:
-            logger.error(f"OAuth flow failed: {e}")
-            return None
-
-    def _save_oauth_tokens(self, credentials: OAuthCredentials, tokens_path: str) -> None:
-        """Save OAuth tokens to file."""
-        with open(tokens_path, "w") as f:
-            json.dump(
-                {
-                    "token": credentials.token,
-                    "refresh_token": credentials.refresh_token,
-                    "token_uri": credentials.token_uri,
-                    "client_id": credentials.client_id,
-                    "client_secret": credentials.client_secret,
-                    "scopes": credentials.scopes,
-                },
-                f,
-            )
-
-        # Also save to database for production
-        self._save_oauth_tokens_to_db(credentials)
+        # No existing tokens found
+        logger.error(
+            f"No OAuth tokens found in database for user {self.user_email}. "
+            "Run 'python scripts/google_oauth_setup.py --user-email <email> --provider google_calendar' to set up OAuth tokens."
+        )
+        return None
 
     def _load_oauth_tokens_from_db(self) -> dict | None:
         """Load OAuth tokens from database."""

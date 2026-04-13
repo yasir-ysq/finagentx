@@ -77,6 +77,107 @@ docker compose --profile connector run --rm connector python -m connectors statu
 # See individual connector READMEs for specific sync commands
 ```
 
+## Google OAuth Setup
+
+**Important:** The connector runs inside Docker and cannot open a browser for OAuth authentication. You must run the OAuth flow locally first to store tokens in PostgreSQL.
+
+### Prerequisites
+
+1. **Google Cloud Project** with Drive and/or Calendar APIs enabled
+2. **OAuth 2.0 Client ID** (Desktop app type)
+3. **Client secret JSON file** downloaded from Google Cloud Console
+4. **PostgreSQL database** running (via `docker compose up -d postgres`)
+
+### Step 1: Get OAuth Client Credentials
+
+1. Go to [Google Cloud Console - Credentials](https://console.cloud.google.com/apis/credentials)
+2. Click **"Create Credentials"** → **"OAuth client ID"**
+3. Choose **"Desktop app"** as application type
+4. Download the JSON file
+5. Save it as `connectors/client_secret.json`
+
+### Step 2: Run OAuth Flow Locally
+
+The OAuth flow must run on your local machine (not in Docker) because it needs to open a browser. **Tokens are stored directly in PostgreSQL.**
+
+```bash
+# Navigate to connectors directory
+cd connectors
+
+# Install dependencies locally (one-time setup)
+pip install google-auth-oauthlib google-api-python-client sqlalchemy psycopg2-binary
+
+# Ensure database is running
+docker compose up -d postgres
+
+# Run database migrations
+make db-migrate
+
+# Run the OAuth setup script
+python scripts/google_oauth_setup.py --user-email your@email.com --provider google
+
+# For specific providers
+python scripts/google_oauth_setup.py --user-email your@email.com --provider google_drive
+python scripts/google_oauth_setup.py --user-email your@email.com --provider google_calendar
+```
+
+This will:
+- Open a browser window for Google sign-in
+- **Save OAuth tokens directly to PostgreSQL** (`connectors.oauth_tokens` table)
+- Tokens are stored per user and provider
+
+### Step 3: Use Tokens with Connector
+
+Once tokens are in the database, the connector can use them:
+
+```bash
+# Sync Google Drive
+docker compose --profile connector run --rm connector \
+  python -m connectors drive sync --user-email your@email.com
+
+# Sync Google Calendar
+docker compose --profile connector run --rm connector \
+  python -m connectors calendar sync --user-email your@email.com
+```
+
+### Alternative: Service Account (Recommended for Production)
+
+For server-side applications, use a service account instead of OAuth:
+
+1. Create a service account in Google Cloud Console
+2. Download the JSON key file
+3. Set in `connectors/.env`:
+   ```bash
+   CONNECTOR_GOOGLE_AUTH_MODE=service_account
+   CONNECTOR_GOOGLE_CREDENTIALS_PATH=/path/to/service-account-key.json
+   ```
+4. Share your Drive/Calendar with the service account email
+
+### Troubleshooting OAuth
+
+**"Browser not opening"**
+- The OAuth flow must run **outside Docker** on your local machine
+- Use the `scripts/google_oauth_setup.py` script directly
+
+**"Invalid client secret"**
+- Make sure you downloaded the correct OAuth client credentials (Desktop app type)
+- The file should be named `client_secret.json` in the connectors directory
+
+**"Tokens not found in database"**
+- Run the OAuth setup script first: `python scripts/google_oauth_setup.py --user-email <email> --provider google`
+- Ensure PostgreSQL is running: `docker compose up -d postgres`
+- Check database migrations are applied: `make -C connectors db-migrate`
+- Verify tokens in database: `docker compose exec postgres psql -U postgres -d finagentx -c "SELECT provider, user_email, is_active FROM connectors.oauth_tokens;"`
+
+**"Access denied"**
+- Make sure you're signing in with the correct Google account
+- Check that the APIs (Drive/Calendar) are enabled in your Google Cloud project
+
+**"Database connection error"**
+- Ensure PostgreSQL is running and accessible
+- Check database credentials in `.env` file
+- Verify network connectivity between script and database
+
 ## Integration Patterns
 
 All connectors follow standardized patterns to ensure consistency and maintainability.
@@ -252,18 +353,18 @@ class MyServiceConnector(BaseConnector):
 
 #### OAuth 2.0 (User Authentication)
 
-Connectors use OAuth 2.0 for user authentication. Tokens are stored per user in the database:
+Connectors use OAuth 2.0 for user authentication. **All tokens are stored in PostgreSQL** (`connectors.oauth_tokens` table):
 
 ```python
 def _setup_client(self):
     """Setup client with OAuth."""
-    # Load existing tokens from database or run OAuth flow
+    # Load existing tokens from database
     credentials = self._get_oauth_credentials()
     return build("service", "v1", credentials=credentials)
 
 def _get_oauth_credentials(self):
     """Get OAuth credentials with automatic token refresh."""
-    # 1. Check database for existing tokens (by provider + user_email)
+    # 1. Load tokens from database (by provider + user_email)
     tokens = self._load_oauth_tokens_from_db()
 
     if tokens:
@@ -274,15 +375,20 @@ def _get_oauth_credentials(self):
             self._save_oauth_tokens_to_db(credentials)
         return credentials
 
-    # 3. No tokens found - run OAuth consent flow
-    return self._run_oauth_flow()
+    # 3. No tokens found - user must run setup script
+    logger.error(
+        f"No OAuth tokens found in database for user {self.user_email}. "
+        "Run 'python scripts/google_oauth_setup.py --user-email <email> --provider <provider>' to set up OAuth tokens."
+    )
+    return None
 ```
 
 **Key Points:**
 - OAuth app credentials (client ID/secret) are configured in `.env`
-- Per-user access tokens are stored in `connectors.oauth_tokens` table
+- Per-user access tokens are **stored only in PostgreSQL** (`connectors.oauth_tokens` table)
 - Tokens are automatically refreshed when expired
-- Users authenticate once; tokens persist across syncs
+- Users authenticate once using `google_oauth_setup.py`; tokens persist across syncs
+- No file-based token storage for security and scalability
 
 ## Database Schema
 
@@ -482,7 +588,7 @@ make lint
 - `CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE`: /run/secrets/google_oauth_client_secret (set in docker-compose)
 - Client secret stored in `secrets/google_oauth_client_secret.txt`
 - `CONNECTOR_GOOGLE_AUTH_MODE`: oauth (set in connectors/.env)
-- `CONNECTOR_GOOGLE_OAUTH_CLIENT_CONFIG_PATH`: Optional JSON config path
+- OAuth tokens stored in PostgreSQL (`connectors.oauth_tokens` table)
 
 **Google Drive** (connectors/.env):
 - `CONNECTOR_GOOGLE_DRIVE_FOLDER_ID`: Optional folder ID to sync

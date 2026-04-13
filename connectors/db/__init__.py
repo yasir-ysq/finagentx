@@ -2,6 +2,7 @@
 
 from .database import get_engine, init_database
 from .models import Base, ConnectorState, OAuthToken, SyncManifest
+from .session import get_db_session
 
 __all__ = [
     "Base",
@@ -10,4 +11,5 @@ __all__ = [
     "OAuthToken",
     "init_database",
     "get_engine",
+    "get_db_session",
 ]

@@ -19,6 +19,7 @@ build
 .venv
 venv
 env
+connectors/.venv
 
 # IDE / Editor
 .vscode

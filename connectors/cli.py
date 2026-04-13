@@ -418,73 +418,9 @@ def list_calendars(credentials: str | None, oauth: bool, user_email: str | None)
         sys.exit(1)
 
 
-@drive.command()
-@click.option("--oauth-client-config", help="Path to Google OAuth client credentials JSON file")
-@click.option(
-    "--user-email",
-    "-u",
-    required=True,
-    help="User email for OAuth token storage",
-)
-def auth(oauth_client_config: str | None, user_email: str) -> None:
-    """Authenticate with Google Drive using OAuth (opens browser)."""
-    import os
-
-    config = ConnectorConfig.from_env()
-    config.google_auth_mode = "oauth"
-
-    if oauth_client_config:
-        config.google_oauth_client_config_path = oauth_client_config
-
-    if not config.google_oauth_client_config_path and (
-        not config.google_oauth_client_id or not config.google_oauth_client_secret
-    ):
-        console.print(
-            "❌ OAuth requires either --oauth-client-config or CONNECTOR_GOOGLE_OAUTH_CLIENT_ID/SECRET",
-            style="red",
-        )
-        console.print("\nTo set up OAuth:", style="cyan")
-        console.print("Option 1: Use client config file", style="white")
-        console.print(
-            "   python -m connectors drive auth --oauth-client-config path/to/client_secret.json",
-            style="dim",
-        )
-        console.print("\nOption 2: Use environment variables", style="white")
-        console.print("   export CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your_client_id", style="dim")
-        console.print(
-            "   export CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your_client_secret",
-            style="dim",
-        )
-        console.print("   python -m connectors drive auth", style="dim")
-        sys.exit(1)
-
-    try:
-        console.print("🔐 Starting OAuth authentication flow...", style="cyan")
-        console.print(f"   Authenticating for user: {user_email}\n", style="dim")
-        console.print("A browser window will open for Google sign-in.\n", style="dim")
-
-        connector = GoogleDriveConnector(user_email=user_email, config=config)
-        connector.close()
-
-        tokens_path = config.google_oauth_tokens_path or "google_oauth_tokens.json"
-        if os.path.exists(tokens_path):
-            console.print("✅ OAuth authentication successful!", style="green")
-            console.print(f"   Tokens saved to: {tokens_path}", style="dim")
-            console.print("\nYou can now use --oauth flag with drive commands:", style="cyan")
-            console.print("   python -m connectors drive list-files --oauth", style="dim")
-        else:
-            console.print("❌ OAuth authentication failed", style="red")
-            sys.exit(1)
-    except Exception as e:
-        console.print(f"❌ OAuth authentication failed: {e}", style="red")
-        sys.exit(1)
-
-
 @cli.command()
 def status() -> None:
     """Show connector status and configuration."""
-    import os
-
     config = ConnectorConfig.from_env()
 
     table = Table(title="Connector Configuration")
@@ -497,9 +433,9 @@ def status() -> None:
     # FinAgentX OAuth2
     table.add_row("─" * 20, "─" * 30)
     table.add_row("[bold]FinAgentX OAuth2[/bold]", "")
-    table.add_row("OAuth2 Enabled", str(config.connector_oauth2_enabled))
-    table.add_row("OAuth2 Client ID", config.connector_oauth2_client_id)
-    table.add_row("OAuth2 Client Secret", "***" if config.connector_oauth2_client_secret else "")
+    table.add_row("OAuth2 Enabled", str(config.oauth2_enabled))
+    table.add_row("OAuth2 Client ID", config.oauth2_client_id)
+    table.add_row("OAuth2 Client Secret", "***" if config.oauth2_client_secret else "")
 
     # Google Auth
     table.add_row("─" * 20, "─" * 30)
@@ -508,9 +444,7 @@ def status() -> None:
     table.add_row("Service Account Path", config.google_credentials_path or "Not set")
     table.add_row("OAuth Client ID", config.google_oauth_client_id or "Not set")
     table.add_row("OAuth Client Secret", "***" if config.google_oauth_client_secret else "Not set")
-    tokens_path = config.google_oauth_tokens_path or "google_oauth_tokens.json"
-    tokens_exist = "✓ Found" if os.path.exists(tokens_path) else "Not found"
-    table.add_row("OAuth Tokens", f"{tokens_path} ({tokens_exist})")
+    table.add_row("OAuth Tokens", "Stored in PostgreSQL database")
 
     # Google Drive/Calendar
     table.add_row("─" * 20, "─" * 30)

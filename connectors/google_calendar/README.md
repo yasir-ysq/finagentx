@@ -27,26 +27,33 @@ When users authenticate through the browser, they grant consent to access their 
 4. Set environment variables:
 
 ```bash
-export CONNECTOR_GOOGLE_OAUTH_CLIENT_ID="your_client_id"
-export CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET="your_client_secret"
+# In connectors/.env file
+CONNECTOR_GOOGLE_OAUTH_CLIENT_ID="your_client_id"
+
+# In secrets/google_oauth_client_secret.txt (Docker secrets pattern)
+your_client_secret
 ```
 
 #### First-time Authentication
 
-Run the auth command to authenticate (opens browser):
+**Important:** OAuth authentication must be done locally (outside Docker) because the browser cannot open inside a container.
+
+See the [Google OAuth Setup](../README.md#google-oauth-setup) section in the main README for detailed instructions.
+
+**Quick start:**
 
 ```bash
-# From repo root
-docker compose --profile connector run --rm connector python -m connectors calendar auth --user-email your-email@example.com
+# Navigate to connectors directory
+cd connectors
 
-# Or from connectors/ directory
-make calendar-auth user-email=your-email@example.com
+# Run OAuth setup locally (opens browser)
+make google-oauth-setup email=your-email@example.com
 ```
 
 This will:
 - Open your browser for Google sign-in
-- Save tokens to `google_oauth_tokens.json`
-- Store tokens in database for production use
+- Save tokens to PostgreSQL database (`connectors.oauth_tokens` table)
+- Tokens can then be used by the connector running in Docker
 
 #### Usage
 
@@ -127,8 +134,9 @@ CONNECTOR_GOOGLE_CREDENTIALS_PATH=/path/to/service-account.json
 
 # Method 2: OAuth 2.0
 CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your_client_id
-CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your_client_secret
-CONNECTOR_GOOGLE_OAUTH_TOKENS_PATH=google_oauth_tokens.json  # Optional, defaults to this
+# Client secret is read from secrets/google_oauth_client_secret.txt (Docker secrets pattern)
+# For local dev: CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your_client_secret
+# OAuth tokens are stored in PostgreSQL database (connectors.oauth_tokens table)
 
 # Optional: Calendar ID to sync (defaults to "primary")
 CONNECTOR_GOOGLE_CALENDAR_ID=primary
