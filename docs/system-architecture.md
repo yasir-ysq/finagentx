@@ -286,6 +286,36 @@ AI agents that provide financial intelligence.
 
 RESTful API secured with OAuth2 (Keycloak).
 
+#### OAuth 2.0 Flows
+
+FinAgentX implements two distinct OAuth 2.0 flows for different purposes:
+
+##### #1 Keycloak OAuth 2.0 (Machine-to-Machine)
+- **Grant Type**: Client-Credentials Grant
+- **Purpose**: Secures FinAgentX API endpoints
+- **Flow**: Service-to-service authentication
+- **Implementation**:
+  - `src/api/auth.py` - validates JWT tokens via `require_oauth2_token` dependency
+  - Traefik + OAuth2 Proxy validate at edge (defense-in-depth)
+  - Keycloak 26.0 as identity provider
+- **Use Case**: External services/clients calling `/api/v1/*` endpoints
+- **Config**: `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `OAUTH2_ENABLED`
+- **Token**: Access token (JWT) for API authorization
+
+##### #2 Google OAuth 2.0 (User Consent)
+- **Grant Type**: Authorization Code Flow
+- **Purpose**: Authorizes access to user's Google Drive/Calendar data
+- **Flow**: User grants consent via browser, app receives access/refresh tokens
+- **Implementation**:
+  - `connectors/google_drive/drive.py` - Google Drive OAuth
+  - `connectors/google_calendar/calendar.py` - Google Calendar OAuth
+  - Tokens stored in `OAuthToken` database table (per `user_email`)
+- **Use Case**: End users granting permission to access their Google account data
+- **Config**: `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID`, `CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET`, `CONNECTOR_GOOGLE_AUTH_MODE`
+- **Token**: Access/refresh tokens for Google API calls
+
+Both are OAuth 2.0 flows with different grant types for different purposes.
+
 ---
 
 ## Implementation Phases

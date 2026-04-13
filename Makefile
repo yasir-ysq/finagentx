@@ -1,9 +1,9 @@
-.PHONY: help install init-secrets env \
+.PHONY: help init-secrets env \
        build up up-flower up-connector down logs ps clean shell restart \
        db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp \
        start-api \
        inspect-index token pull-ollama-llama3 \
-       lint format check pre-commit-install \
+       lint format check \
        connector-build connector-migrate
 
 # ── Docker Compose shorthand helper ─────────────────────────────
@@ -15,7 +15,6 @@ RUN   := $(DC) run --rm -e RUN_MIGRATIONS=false api
 help:
 	@echo ""
 	@echo "Setup"
-	@echo "  install        Install Python dependencies locally via uv (IDE support)"
 	@echo "  init-secrets   Check that secrets/ exists (fail otherwise)"
 	@echo "  env            Check that .env exists (fail otherwise)"
 	@echo ""
@@ -49,11 +48,10 @@ help:
 	@echo "OAuth2 / Keycloak"
 	@echo "  token          Get an access token from Keycloak (client credentials)"
 	@echo ""
-	@echo "Code Quality (runs locally, not in Docker)"
+	@echo "Code Quality (runs in Docker)"
 	@echo "  lint              Run ruff linter (with auto-fix)"
 	@echo "  format            Run ruff formatter"
 	@echo "  check             Run all pre-commit hooks on all files"
-	@echo "  pre-commit-install  Install git pre-commit & pre-push hooks"
 	@echo ""
 	@echo "Connectors (see connectors/Makefile for more)"
 	@echo "  connector-build   Build connector Docker image"
@@ -61,8 +59,6 @@ help:
 	@echo ""
 
 # ── Setup ─────────────────────────────────────────────────
-install: pre-commit-install
-	uv sync
 
 init-secrets:
 	@if [ ! -d secrets ]; then \
@@ -162,19 +158,15 @@ pull-ollama-llama3:
 	@echo "Pulling llama3 model..."
 	docker exec ollama ollama pull llama3
 
-# ── Code Quality (local, not Docker) ─────────────────────
+# ── Code Quality (runs in Docker) ─────────────────────
 lint:
-	uv run ruff check --fix src/ scripts/ tests/
+	$(RUN) ruff check --fix src/ scripts/ tests/
 
 format:
-	uv run ruff format src/ scripts/ tests/
+	$(RUN) ruff format src/ scripts/ tests/
 
 check:
-	uv run pre-commit run --all-files
-
-pre-commit-install:
-	uv run pre-commit install --install-hooks
-	uv run pre-commit install --hook-type pre-push
+	$(RUN) pre-commit run --all-files
 
 # ── Connectors ───────────────────────────────────────
 connector-build:

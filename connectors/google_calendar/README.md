@@ -36,7 +36,11 @@ export CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET="your_client_secret"
 Run the auth command to authenticate (opens browser):
 
 ```bash
-python -m connectors calendar auth --user-email your-email@example.com
+# From repo root
+docker compose --profile connector run --rm connector python -m connectors calendar auth --user-email your-email@example.com
+
+# Or from connectors/ directory
+make calendar-auth user-email=your-email@example.com
 ```
 
 This will:
@@ -47,14 +51,17 @@ This will:
 #### Usage
 
 ```bash
-# List calendars
-python -m connectors calendar list-calendars --oauth --user-email your-email@example.com
+# From repo root
+docker compose --profile connector run --rm connector python -m connectors calendar list-calendars --oauth --user-email your-email@example.com
+
+# From connectors/ directory
+make list-calendars user-email=your-email@example.com
 
 # Sync events from primary calendar
-python -m connectors calendar sync --oauth --user-email your-email@example.com
+docker compose --profile connector run --rm connector python -m connectors calendar sync --oauth --user-email your-email@example.com
 
 # Sync events from specific calendar
-python -m connectors calendar sync --oauth --user-email your-email@example.com --calendar-id your-email@gmail.com
+docker compose --profile connector run --rm connector python -m connectors calendar sync --oauth --user-email your-email@example.com --calendar-id your-email@gmail.com
 ```
 
 ### 2. Service Account (Application Authentication)
@@ -90,14 +97,17 @@ export CONNECTOR_GOOGLE_CREDENTIALS_PATH="/path/to/service-account-key.json"
 #### Usage
 
 ```bash
-# List calendars
-python -m connectors calendar list-calendars --credentials /path/to/key.json
+# From repo root
+docker compose --profile connector run --rm connector python -m connectors calendar list-calendars --credentials /path/to/key.json
+
+# From connectors/ directory
+make list-calendars c=/path/to/key.json
 
 # Sync events
-python -m connectors calendar sync --credentials /path/to/key.json
+docker compose --profile connector run --rm connector python -m connectors calendar sync --credentials /path/to/key.json
 
 # Sync specific calendar
-python -m connectors calendar sync --credentials /path/to/key.json --calendar-id your-email@gmail.com
+docker compose --profile connector run --rm connector python -m connectors calendar sync --credentials /path/to/key.json --calendar-id your-email@gmail.com
 ```
 
 ## Configuration

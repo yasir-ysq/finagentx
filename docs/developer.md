@@ -1,6 +1,6 @@
 # Developer Guide: finagentx
 
-Welcome to the development guide for **finagentx**. This project is a specialized AI agent framework leveraging LangChain and OpenAI. We use **uv** for lightning-fast dependency management and packaging.
+Welcome to the development guide for **finagentx**. This project is a specialized AI agent framework leveraging LangChain and OpenAI. All development happens inside Docker containers.
 
 📖 **New to the project?** Start with our [Developer Onboarding Guide](onboarding.md) for a complete walkthrough.
 
@@ -10,10 +10,8 @@ Welcome to the development guide for **finagentx**. This project is a specialize
 
 Ensure you have the following installed on your system:
 
-* **Python 3.12+** (see `.python-version` for the exact version)
-* **Git**: For version control and cloning the repository.
-* **uv**: The high-performance Python package manager.
-    * *Installation:* `curl -LsSf https://astral.sh/uv/install.sh | sh` (or `brew install uv` on macOS).
+* **Docker & Docker Compose**: Required for running all services
+* **Git**: For version control and cloning the repository
 
 ---
 
@@ -22,7 +20,7 @@ Ensure you have the following installed on your system:
 **Before using this guide**: Ensure FinAgentX is running locally by following the [Developer Onboarding Guide](onboarding.md).
 
 The onboarding guide covers:
-- Prerequisites (Docker, Python)
+- Prerequisites (Docker & Docker Compose)
 - Environment setup
 - Starting all services
 - Database setup
@@ -56,32 +54,27 @@ make token
 
 ## 📦 Dependency Management
 
-All dependencies are defined in `pyproject.toml` — this is the single source of truth for packages. The `uv.lock` file is auto-generated and contains the full dependency graph with pinned versions for deterministic builds. Do not use `requirements.txt`.
+All dependencies are defined in `pyproject.toml` and locked in `uv.lock`. Dependencies are installed automatically when building Docker images.
 
 ### Adding Packages
 
-Use `uv add` to install packages — this automatically updates `pyproject.toml`, regenerates `uv.lock`, and installs the package:
+To add a new package:
 
-```bash
-uv add httpx                    # Latest version (adds httpx>=x.x.x)
-uv add "httpx==0.27.0"          # Exact version
-uv add "httpx>=0.25,<0.28"      # Version range
-uv add --dev pytest             # Dev-only dependency
-```
+1. Edit `pyproject.toml` to add the package to the `dependencies` array
+2. Rebuild the Docker image: `make build`
+3. Restart services: `make restart`
 
-No manual editing or additional steps required — `uv add` handles everything in one command.
+For development dependencies, add to the `[dependency-groups]` section under `dev`.
 
 ### Common Tasks
 
 | Task | Command |
 |------|--------|
-| Add a new library | `uv add <package-name>` |
-| Add a dev dependency | `uv add --dev <package-name>` |
-| Remove a package | `uv remove <package-name>` |
-| Update all packages | `uv lock --upgrade` |
-| Sync after pulling changes | `uv sync` |
+| Add a new library | Edit `pyproject.toml`, then `make build` |
+| Rebuild after dependency changes | `make build` |
+| Restart services | `make restart` |
 
-> **Note:** Always run `uv sync` after pulling changes that modify `pyproject.toml` or `uv.lock`.
+> **Note:** All dependency management happens inside Docker containers. No local Python environment needed.
 
 ---
 
@@ -201,9 +194,10 @@ make check     # Run all pre-commit hooks
 
 ### Testing
 ```bash
-uv run pytest              # Run all tests
-uv run pytest -v           # Verbose output
-uv run pytest --cov=src    # With coverage
+# Run tests inside the API container
+docker compose run --rm api pytest              # Run all tests
+docker compose run --rm api pytest -v           # Verbose output
+docker compose run --rm api pytest --cov=src    # With coverage
 ```
 
 

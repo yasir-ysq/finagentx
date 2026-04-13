@@ -23,7 +23,7 @@ Each connector has its own dedicated folder with specific documentation:
 
 ### Prerequisites
 
-**Docker is required** - Connectors run as a Docker service alongside the main FinAgentX stack.
+**Docker is required** - Connectors run as a Docker service alongside the main FinAgentX stack. All execution happens inside containers.
 
 ### Configuration
 
@@ -63,7 +63,7 @@ CONNECTOR_GOOGLE_CALENDAR_ID=primary
 - **Database, Keycloak, OAuth2** settings are inherited from main `.env` and `docker-compose.yml`
 - See `@/Users/a80849875/code/finagentx/docker-compose.yml:266-298` for connector service configuration
 
-### Running with Docker (Recommended)
+### Running with Docker
 
 ```bash
 # From repo root
@@ -75,32 +75,6 @@ make up-connector        # Start all services including connector
 docker compose --profile connector run --rm connector python -m connectors status
 
 # See individual connector READMEs for specific sync commands
-```
-
-### Local Development (Optional)
-
-For local development outside Docker, add these to `connectors/.env`:
-
-```env
-# Override Docker service names with localhost
-CONNECTOR_PG_HOST=localhost
-CONNECTOR_INDEX_ENDPOINT=http://localhost:8000
-CONNECTOR_KEYCLOAK_URL=http://localhost:8080
-
-# Set secrets directly (not using Docker secret files)
-CONNECTOR_APP_DB_PASSWORD=your_db_password
-CONNECTOR_OAUTH2_CLIENT_SECRET=your_oauth_secret
-CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your-client-secret
-
-# Google OAuth client ID (not a secret, always in .env)
-CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
-```
-
-Then install and run:
-```bash
-cd connectors
-uv sync
-python -m connectors status
 ```
 
 ## Integration Patterns
@@ -461,7 +435,9 @@ See `@/Users/a80849875/code/finagentx/docker-compose.yml:266-295` for full confi
 
 ## Development
 
-### Container-based Development (Recommended)
+### Development
+
+All development happens inside Docker containers:
 
 ```bash
 # Build and run in Docker
@@ -470,21 +446,6 @@ docker compose --profile connector run --rm connector python -m connectors statu
 
 # Run tests in container
 docker compose --profile connector run --rm connector pytest
-```
-
-### Local Development
-
-For local development outside Docker:
-
-```bash
-# Install dependencies
-cd connectors
-uv sync
-
-# Add localhost overrides to connectors/.env (see Configuration Reference above)
-
-# Run tests
-make test
 
 # Format code
 make format
@@ -529,17 +490,6 @@ make lint
 **Google Calendar** (connectors/.env):
 - `CONNECTOR_GOOGLE_CALENDAR_ID`: Calendar ID (default: primary)
 
-### Local Development Overrides
-
-Add these to `connectors/.env` when running outside Docker:
-- `CONNECTOR_PG_HOST=localhost`
-- `CONNECTOR_INDEX_ENDPOINT=http://localhost:8000`
-- `CONNECTOR_KEYCLOAK_URL=http://localhost:8080`
-- `CONNECTOR_APP_DB_PASSWORD=your_password`
-- `CONNECTOR_OAUTH2_CLIENT_SECRET=your_oauth_secret`
-- `CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET=your-google-secret`
-
-Note: `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID` is always in `connectors/.env` (not a secret)
 
 ## Best Practices
 

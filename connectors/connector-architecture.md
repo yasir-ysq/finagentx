@@ -219,22 +219,24 @@ python -m connectors calendar list-calendars
 ## Installation & Usage
 
 ```bash
-# Navigate to connectors directory
-cd src/connectors
+# From repo root - all commands run inside Docker containers
 
-# Install package
-make install
+# Build connector image
+make connector-build
 
-# Initialize database
-make db-init
+# Run database migrations
+make connector-migrate
 
 # Configure
-cp .env.example .env
-# Edit .env with your settings
+cp connectors/.env.example connectors/.env
+# Edit connectors/.env with your settings
 
-# Sync data
-make sync-drive c=path/to/credentials.json
-make sync-calendar c=path/to/credentials.json
+# Start connector service
+make up-connector
+
+# Sync data (runs inside container)
+make -C connectors sync-drive c=path/to/credentials.json
+make -C connectors sync-calendar c=path/to/credentials.json
 ```
 
 ## Adding a New Connector

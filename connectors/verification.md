@@ -160,37 +160,35 @@ dependencies = [
 ## Usage
 
 ```bash
-# Navigate to connectors directory
-cd src/connectors
+# From repo root - all commands run inside Docker containers
 
-# Install
-make install
-
-# Initialize database
-make db-init
+# Build and setup
+make connector-build
+make connector-migrate
 
 # Configure
-cp .env.example .env
-# Edit .env
+cp connectors/.env.example connectors/.env
+# Edit connectors/.env
 
-# Sync Google Drive
-make sync-drive c=path/to/credentials.json
+# Sync Google Drive (runs inside container)
+make -C connectors sync-drive c=path/to/credentials.json
 
-# Sync Google Calendar
-make sync-calendar c=path/to/credentials.json
+# Sync Google Calendar (runs inside container)
+make -C connectors sync-calendar c=path/to/credentials.json
 
-# Check status
-python -m connectors status
+# Check status (runs inside container)
+docker compose --profile connector run --rm connector python -m connectors status
 ```
 
 ## Conclusion
 
-The connectors package is **correctly implemented** as a standalone client:
+The connectors package is **correctly implemented** as a standalone Docker service:
 
-✅ **Location**: Under `src/connectors/` is fine (doesn't tie it to main app)
+✅ **Location**: Under `connectors/` at repo root (separate from main app)
 ✅ **Isolation**: Zero dependencies on main application code
+✅ **Container-based**: Runs as separate Docker service with own Dockerfile
 ✅ **Extensibility**: Ready for SAP, OneDrive, and other connectors
 ✅ **Documentation**: Complete with architecture, template, and guides
 ✅ **Working**: All imports and paths are correct
 
-**No structural changes needed** - the package is ready for production use and future expansion.
+**Container-only architecture** - the package runs exclusively in Docker and is ready for production use and future expansion.

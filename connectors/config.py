@@ -108,6 +108,10 @@ class ConnectorConfig(BaseSettings):
         default="primary",
         description="Google Calendar ID to sync from",
     )
+    oauth_callback_url: str = Field(
+        default="http://localhost:8080",
+        description="OAuth callback URL for browser authentication",
+    )
 
     # Index settings
     index_endpoint: str = Field(

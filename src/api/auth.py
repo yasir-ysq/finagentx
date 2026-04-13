@@ -1,10 +1,10 @@
-"""OAuth2 / JWT token validation for FinAgentX APIs.
+"""OAuth2 / JWT token validation for FinAgentX APIs (defense-in-depth).
 
-Defense-in-depth: Traefik + OAuth2 Proxy already validate the token at
+OAuth2 Proxy validates tokens at the reverse-proxy layer, but we re-check at
 the edge.  This module re-validates the JWT inside FastAPI so the API is
 secure even if accessed directly (bypassing the proxy).
 
-When ``OAUTH2_ENABLED`` is ``false`` (local dev without Keycloak), the
+When ``OAUTH2_ENABLED`` is ``false`` (development mode without Keycloak), the
 dependency is a no-op that returns a stub payload.
 """
 
