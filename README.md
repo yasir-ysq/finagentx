@@ -37,13 +37,14 @@ curl http://localhost:8000/health
 ```
 
 **What `make setup` does:**
-- Starts all Docker services (API, PostgreSQL, Keycloak, Ollama)
+- Starts all services (API, PostgreSQL, Keycloak, Ollama)
 - Creates database schema
 - Pulls LLM model
 - Configures environment
 
 **Common commands:**
-- `make up` - Start services (after stopping)
+- `make build` - Build services only (without starting)
+- `make up` - Build and start services
 - `make down` - Stop services (data persists)
 - `make ps` - Check service status
 - `make logs` - View logs
