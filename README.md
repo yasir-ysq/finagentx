@@ -31,7 +31,8 @@ cd finagentx
 make setup
 
 # Verify installation
-curl http://localhost:8000/health
+make status
+# For more detailed service status, run: docker compose ps
 
 # 🎉 All services running!
 ```
