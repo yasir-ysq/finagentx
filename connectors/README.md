@@ -29,31 +29,30 @@ Each connector has its own dedicated folder with specific documentation:
 
 **All connector settings use the `CONNECTOR_*` prefix** and are configured in:
 
-1. **Main `.env` file** (repo root) - Shared settings:
-   - Database connection (for local dev: `CONNECTOR_PG_HOST=localhost`)
+1. **`connectors/.env` file** - Single source of truth for ALL connector config:
    - Google OAuth client ID and secret file path
-   - See example in `.env.example`
+   - Google Drive folder ID, Calendar ID
+   - All other connector-specific settings
+   - See `connectors/.env.example` for full reference
 
-2. **`connectors/.env` file** - Connector-specific overrides only:
-   - Google Drive folder ID
-   - Google Calendar ID
-   - Other connector-specific settings
+2. **Root `.env` file** - No `CONNECTOR_*` vars needed here.
+   - DB settings (`PG_HOST`, `POSTGRES_DB`, `APP_DB_USER`, `APP_DB_PASSWORD_FILE`) are
+     inherited automatically by `ConnectorConfig` via `AliasChoices`.
 
-3. **`docker-compose.yml`** - Docker service configuration:
-   - Maps environment variables and secrets to container
-   - See connector service section
+3. **`docker-compose.yml`** - Docker overrides only:
+   - DB host/port (switched to Docker service names)
+   - Secret file paths (mapped to `/run/secrets/`)
 
 **Setup steps:**
 
-1. **Configure shared settings in root `.env`**:
+1. **Configure connector settings in `connectors/.env`**:
 
 ```bash
-# In root .env file
-CONNECTOR_PG_HOST=localhost                    # For local dev
-CONNECTOR_POSTGRES_DB=finagentx_developer
-CONNECTOR_APP_DB_PASSWORD=your_password
+cp connectors/.env.example connectors/.env
+# Edit connectors/.env — set your Google OAuth client ID and secret file path
 CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
 CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE=/path/to/secrets/google_oauth_client_secret.txt
+CONNECTOR_GOOGLE_AUTH_MODE=oauth
 ```
 
 2. **Set up Google OAuth client secret**:
@@ -66,25 +65,11 @@ cp -r secrets.example secrets
 echo "your-client-secret" > secrets/google_oauth_client_secret.txt
 ```
 
-3. **Configure connector-specific settings** (optional):
-
-```bash
-cp connectors/.env.example connectors/.env
-# Edit connectors/.env for connector-specific overrides only
-```
-
-In `connectors/.env`:
-```env
-# Only connector-specific settings here
-CONNECTOR_GOOGLE_DRIVE_FOLDER_ID=  # Optional: specific folder to sync
-CONNECTOR_GOOGLE_CALENDAR_ID=primary
-```
-
 **Configuration Pattern:**
-- ✅ **Shared settings** → Root `.env` (database, OAuth, etc.)
-- ✅ **Connector-specific** → `connectors/.env` (folder IDs, etc.)
+- ✅ **All CONNECTOR_* settings** → `connectors/.env` (one place)
+- ✅ **DB settings** → Root `.env` (inherited automatically, no duplication)
 - ✅ **Secrets** → `secrets/` directory (never committed)
-- ✅ **No duplication** between files
+- ✅ **Docker overrides** → `docker-compose.yml` environment block
 
 ### Running with Docker
 
@@ -630,10 +615,10 @@ make lint
 ### Connector-Specific Settings
 
 **Google OAuth** (for user authentication):
-- `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID`: Set in `connectors/.env` (not a secret, like `OAUTH2_CLIENT_ID`)
-- `CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE`: /run/secrets/google_oauth_client_secret (set in docker-compose)
+- `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID`: Set in `connectors/.env` (not a secret, safe to commit)
+- `CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE`: Set in `connectors/.env` → `secrets/google_oauth_client_secret.txt`; Docker-compose maps this to `/run/secrets/google_oauth_client_secret`
+- `CONNECTOR_GOOGLE_AUTH_MODE`: Set in `connectors/.env` (`oauth` or `service_account`)
 - Client secret stored in `secrets/google_oauth_client_secret.txt`
-- `CONNECTOR_GOOGLE_AUTH_MODE`: oauth (set in connectors/.env)
 - OAuth tokens stored in PostgreSQL (`connectors.oauth_tokens` table)
 
 **Google Drive** (connectors/.env):
