@@ -18,7 +18,7 @@ def get_engine(database_url: str | None = None) -> Any:
     global _engine
 
     if _engine is None:
-        from ..config import ConnectorConfig
+        from config import ConnectorConfig
 
         config = ConnectorConfig.from_env()
         url = database_url or config.database_url

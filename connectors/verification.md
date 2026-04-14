@@ -170,11 +170,11 @@ make connector-migrate
 cp connectors/.env.example connectors/.env
 # Edit connectors/.env
 
-# Sync Google Drive (runs inside container)
-make -C connectors sync-drive c=path/to/credentials.json
+# Sync Google Drive (runs inside container, uses OAuth tokens from database)
+make -C connectors sync-drive
 
-# Sync Google Calendar (runs inside container)
-make -C connectors sync-calendar c=path/to/credentials.json
+# Sync Google Calendar (runs inside container, uses OAuth tokens from database)
+make -C connectors sync-calendar
 
 # Check status (runs inside container)
 docker compose --profile connector run --rm connector python -m connectors status

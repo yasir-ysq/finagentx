@@ -153,11 +153,11 @@ CONNECTOR_OAUTH2_CLIENT_SECRET=your_secret
 From the `connectors/` directory:
 
 ```bash
-# List folders
-make list-drive-folders c=/path/to/credentials.json
+# List folders (uses OAuth tokens from database)
+make list-drive-folders
 
-# Sync all files
-make sync-drive c=/path/to/credentials.json
+# Sync all files (uses OAuth tokens from database)
+make sync-drive
 ```
 
 ## How It Works

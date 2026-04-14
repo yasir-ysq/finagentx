@@ -16,9 +16,12 @@ from pathlib import Path
 
 # Add parent directory to path to import from connectors package
 sys.path.insert(0, str(Path(__file__).parent.parent))
+# Add repo root to path to import shared module
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from google_auth_oauthlib.flow import InstalledAppFlow
 
+from config import config
 from db import get_db_session
 from db.models import OAuthToken
 
@@ -82,7 +85,9 @@ def main():
         help="Provider type (google for both drive and calendar)",
     )
     parser.add_argument(
-        "--client-secret-file", default="client_secret.json", help="Path to Google OAuth client secret JSON file"
+        "--client-secret-file",
+        default=None,
+        help="Path to Google OAuth client secret JSON file (optional if using env vars)",
     )
 
     args = parser.parse_args()
@@ -98,27 +103,44 @@ def main():
         scopes = ALL_SCOPES
         providers = ["google_drive", "google_calendar"]
 
-    # Check if client secret file exists
-    if not os.path.exists(args.client_secret_file):
-        print(f"❌ Error: Client secret file not found: {args.client_secret_file}")
-        print("\nTo get a client secret file:")
-        print("1. Go to https://console.cloud.google.com/apis/credentials")
-        print("2. Create OAuth 2.0 Client ID (Desktop app)")
-        print("3. Download the JSON file and save it as client_secret.json")
-        return 1
-
     print(f"🔐 Starting OAuth flow for {args.user_email}")
     print(f"   Provider(s): {', '.join(providers)}")
     print(f"   Scopes: {', '.join(scopes)}")
-    print("\nA browser window will open for Google sign-in...")
 
     try:
-        # Run OAuth flow
-        flow = InstalledAppFlow.from_client_secrets_file(args.client_secret_file, scopes=scopes)
+        # Try to use client secret file first, then fall back to env vars
+        if args.client_secret_file and os.path.exists(args.client_secret_file):
+            print(f"   Using client secret file: {args.client_secret_file}")
+            flow = InstalledAppFlow.from_client_secrets_file(args.client_secret_file, scopes=scopes)
+        elif config.google_oauth_client_id and config.google_oauth_client_secret:
+            # Build client config from env vars
+            print("   Using client ID and secret from environment/secrets")
+            client_config = {
+                "installed": {
+                    "client_id": config.google_oauth_client_id,
+                    "client_secret": config.google_oauth_client_secret,
+                    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                    "token_uri": "https://oauth2.googleapis.com/token",
+                    "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+                    "redirect_uris": ["http://localhost"],
+                }
+            }
+            flow = InstalledAppFlow.from_client_config(client_config, scopes=scopes)
+        else:
+            print("❌ Error: No Google OAuth credentials found!")
+            print("\nTo configure Google OAuth credentials:")
+            print("  1. Go to https://console.cloud.google.com/apis/credentials")
+            print("  2. Create OAuth 2.0 Client ID (Desktop app)")
+            print("  3. Set CONNECTOR_GOOGLE_OAUTH_CLIENT_ID in .env")
+            print("  4. Set client secret in secrets/google_oauth_client_secret.txt")
+            print("\nAlternatively, you can use --client-secret-file with a downloaded JSON file")
+            return 1
 
-        # This will open a browser window
+        print("\nA browser window will open for Google sign-in...")
+
+        # This will open a browser window (port=0 means auto-select available port)
         credentials = flow.run_local_server(
-            port=8080, prompt="consent", success_message="Authentication successful! You can close this window."
+            port=0, prompt="consent", success_message="Authentication successful! You can close this window."
         )
 
         # Save tokens to database for each provider
@@ -127,8 +149,8 @@ def main():
 
         print("\n✅ OAuth tokens saved to PostgreSQL database")
         print("\nYou can now use the connector:")
-        print(f"   make -C connectors sync-drive USER_EMAIL={args.user_email}")
-        print(f"   make -C connectors sync-calendar USER_EMAIL={args.user_email}")
+        print(f"   make sync-drive USER_EMAIL={args.user_email}           # from connectors/")
+        print(f"   make -C connectors sync-drive USER_EMAIL={args.user_email}  # from repo root")
 
         return 0
 

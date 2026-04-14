@@ -234,9 +234,9 @@ cp connectors/.env.example connectors/.env
 # Start connector service
 make up-connector
 
-# Sync data (runs inside container)
-make -C connectors sync-drive c=path/to/credentials.json
-make -C connectors sync-calendar c=path/to/credentials.json
+# Sync data (runs inside container, uses OAuth tokens from database)
+make -C connectors sync-drive
+make -C connectors sync-calendar
 ```
 
 ## Adding a New Connector
