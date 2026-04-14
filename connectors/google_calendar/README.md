@@ -153,11 +153,11 @@ CONNECTOR_OAUTH2_CLIENT_SECRET=your_secret
 From the `connectors/` directory:
 
 ```bash
-# List calendars
-make list-calendars c=/path/to/credentials.json
+# List calendars (uses OAuth tokens from database)
+make list-calendars
 
-# Sync calendar events
-make sync-calendar c=/path/to/credentials.json
+# Sync calendar events (uses OAuth tokens from database)
+make sync-calendar
 ```
 
 ## How It Works

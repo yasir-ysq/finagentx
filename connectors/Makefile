@@ -17,6 +17,7 @@ help:
 	@echo "FinAgentX Connectors - Available commands:"
 	@echo ""
 	@echo "Setup:"
+	@echo "  sync                 Sync local dependencies with uv"
 	@echo "  build                Build connector Docker image"
 	@echo "  google-oauth-setup   Set up Google OAuth tokens (run locally)"
 	@echo ""
@@ -43,18 +44,24 @@ help:
 	@echo "  test             Run tests"
 	@echo ""
 	@echo "Examples:"
-	@echo "  make build                            # Build the connector image"
+	@echo "  make build                                    # Build the connector image"
 	@echo "  make google-oauth-setup email=you@gmail.com  # Set up OAuth"
-	@echo "  make db-migrate                       # Run migrations"
-	@echo "  make sync-drive c=creds.json          # Sync with credentials"
+	@echo "  make db-migrate                               # Run migrations"
+	@echo "  make sync-drive email=you@gmail.com           # Sync Drive with OAuth"
+	@echo "  make sync-calendar email=you@gmail.com        # Sync Calendar with OAuth"
+	@echo "  make sync-drive c=creds.json                  # Sync Drive with service account"
 
 # ── Setup ─────────────────────────────────────────────────────
+
+sync:
+	@echo "Syncing connector dependencies with uv..."
+	cd $(REPO_ROOT)/connectors && uv sync
 
 build:
 	@echo "Building connector Docker image..."
 	$(DC) build connector
 
-google-oauth-setup:
+google-oauth-setup: sync
 	@echo "Setting up Google OAuth tokens in PostgreSQL..."
 	@if [ -z "$(email)" ]; then \
 		echo "Error: Please provide email parameter"; \
@@ -62,13 +69,12 @@ google-oauth-setup:
 		exit 1; \
 	fi
 	@echo "This will open a browser for Google sign-in."
-	@echo "Make sure you have client_secret.json in the connectors directory."
 	@echo "Tokens will be stored in PostgreSQL database."
 	@echo ""
 	@if [ -n "$(provider)" ]; then \
-		uv run python scripts/google_oauth_setup.py --user-email "$(email)" --provider "$(provider)"; \
+		cd $(REPO_ROOT)/connectors && uv run python scripts/google_oauth_setup.py --user-email "$(email)" --provider "$(provider)"; \
 	else \
-		uv run python scripts/google_oauth_setup.py --user-email "$(email)" --provider google; \
+		cd $(REPO_ROOT)/connectors && uv run python scripts/google_oauth_setup.py --user-email "$(email)" --provider google; \
 	fi
 
 
@@ -111,6 +117,8 @@ sync-drive:
 	@echo "Syncing Google Drive..."
 	@if [ -n "$(c)" ]; then \
 		$(RUN) python -m connectors drive sync --credentials "$(c)"; \
+	elif [ -n "$(email)" ]; then \
+		$(RUN) python -m connectors drive sync --user-email "$(email)"; \
 	else \
 		$(RUN) python -m connectors drive sync; \
 	fi
@@ -119,6 +127,8 @@ list-drive-files:
 	@echo "Listing Google Drive files..."
 	@if [ -n "$(c)" ]; then \
 		$(RUN) python -m connectors drive list-files --credentials "$(c)"; \
+	elif [ -n "$(email)" ]; then \
+		$(RUN) python -m connectors drive list-files --user-email "$(email)"; \
 	else \
 		$(RUN) python -m connectors drive list-files; \
 	fi
@@ -127,6 +137,8 @@ list-drive-folders:
 	@echo "Listing Google Drive folders..."
 	@if [ -n "$(c)" ]; then \
 		$(RUN) python -m connectors drive list-folders --credentials "$(c)"; \
+	elif [ -n "$(email)" ]; then \
+		$(RUN) python -m connectors drive list-folders --user-email "$(email)"; \
 	else \
 		$(RUN) python -m connectors drive list-folders; \
 	fi
@@ -137,6 +149,10 @@ sync-calendar:
 	@echo "Syncing Google Calendar..."
 	@if [ -n "$(c)" ]; then \
 		$(RUN) python -m connectors calendar sync --credentials "$(c)"; \
+	elif [ -n "$(email)" ] && [ -n "$(calendar_id)" ]; then \
+		$(RUN) python -m connectors calendar sync --user-email "$(email)" --calendar-id "$(calendar_id)"; \
+	elif [ -n "$(email)" ]; then \
+		$(RUN) python -m connectors calendar sync --user-email "$(email)"; \
 	elif [ -n "$(calendar_id)" ]; then \
 		$(RUN) python -m connectors calendar sync --calendar-id "$(calendar_id)"; \
 	else \
@@ -147,6 +163,8 @@ list-calendars:
 	@echo "Listing Google Calendars..."
 	@if [ -n "$(c)" ]; then \
 		$(RUN) python -m connectors calendar list-calendars --credentials "$(c)"; \
+	elif [ -n "$(email)" ]; then \
+		$(RUN) python -m connectors calendar list-calendars --user-email "$(email)"; \
 	else \
 		$(RUN) python -m connectors calendar list-calendars; \
 	fi

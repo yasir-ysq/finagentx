@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from pydantic import Field, model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings
 from shared import build_database_url, resolve_password_from_file
 
@@ -17,29 +17,35 @@ class ConnectorConfig(BaseSettings):
         default="postgresql://postgres:password@postgres:5432/finagentx",
         description="Database connection URL (can be built from components)",
     )
-    # Database components (for building URL from secrets)
+    # Database components — try CONNECTOR_* first (Docker), fall back to unprefixed (local dev / main API vars)
     pg_host: str = Field(
         default="postgres",
+        validation_alias=AliasChoices("CONNECTOR_PG_HOST", "PG_HOST"),
         description="PostgreSQL host",
     )
     pg_port: int = Field(
         default=5432,
+        validation_alias=AliasChoices("CONNECTOR_PG_PORT", "PG_PORT"),
         description="PostgreSQL port",
     )
     app_db_user: str = Field(
         default="finagentx_app_user",
+        validation_alias=AliasChoices("CONNECTOR_APP_DB_USER", "APP_DB_USER"),
         description="Database user",
     )
     app_db_password: str = Field(
         default="",
+        validation_alias=AliasChoices("CONNECTOR_APP_DB_PASSWORD", "APP_DB_PASSWORD"),
         description="Database password (prefer using app_db_password_file)",
     )
     app_db_password_file: str | None = Field(
         default=None,
+        validation_alias=AliasChoices("CONNECTOR_APP_DB_PASSWORD_FILE", "APP_DB_PASSWORD_FILE"),
         description="Path to file containing database password (Docker secrets)",
     )
     postgres_db: str = Field(
         default="finagentx",
+        validation_alias=AliasChoices("CONNECTOR_POSTGRES_DB", "POSTGRES_DB"),
         description="Database name",
     )
 
@@ -132,8 +138,9 @@ class ConnectorConfig(BaseSettings):
             self.google_oauth_client_secret, self.google_oauth_client_secret_file
         )
 
-        # Build database_url from components if password was loaded from file
-        if self.app_db_password and not self.database_url.startswith("postgresql://"):
+        # Build database_url from components if password is provided
+        # This allows local dev to override with CONNECTOR_PG_HOST=localhost
+        if self.app_db_password:
             database_url = build_database_url(
                 user=self.app_db_user,
                 password=self.app_db_password,
@@ -148,8 +155,15 @@ class ConnectorConfig(BaseSettings):
     @classmethod
     def from_env(cls) -> ConnectorConfig:
         """Load configuration from environment variables."""
-        # Try to load from connectors' own .env file first
-        env_file = None
+        # Try to load from both main .env and connectors' .env file
+        env_files = []
+
+        # Check parent directory (main .env)
+        parent_env = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env")
+        if os.path.exists(parent_env):
+            env_files.append(parent_env)
+
+        # Check local .env files
         possible_env_paths = [
             ".env",
             ".env.example",
@@ -157,10 +171,13 @@ class ConnectorConfig(BaseSettings):
 
         for path in possible_env_paths:
             if os.path.exists(path):
-                env_file = path
+                env_files.append(path)
                 break
 
-        return cls(_env_file=env_file if env_file else None)
+        # Load from all found env files (later files override earlier ones)
+        if env_files:
+            return cls(_env_file=env_files)
+        return cls()
 
 
 # Global config instance

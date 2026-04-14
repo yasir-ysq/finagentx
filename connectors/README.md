@@ -27,41 +27,64 @@ Each connector has its own dedicated folder with specific documentation:
 
 ### Configuration
 
-**Shared settings** (database, OAuth2, Keycloak) are configured in:
-- Main `.env` file (repo root)
-- `docker-compose.yml` (connector service section)
+**All connector settings use the `CONNECTOR_*` prefix** and are configured in:
 
-**Connector-specific settings** only:
+1. **Main `.env` file** (repo root) - Shared settings:
+   - Database connection (for local dev: `CONNECTOR_PG_HOST=localhost`)
+   - Google OAuth client ID and secret file path
+   - See example in `.env.example`
 
-1. **Set up Google OAuth client secret** (from repo root):
+2. **`connectors/.env` file** - Connector-specific overrides only:
+   - Google Drive folder ID
+   - Google Calendar ID
+   - Other connector-specific settings
+
+3. **`docker-compose.yml`** - Docker service configuration:
+   - Maps environment variables and secrets to container
+   - See connector service section
+
+**Setup steps:**
+
+1. **Configure shared settings in root `.env`**:
+
+```bash
+# In root .env file
+CONNECTOR_PG_HOST=localhost                    # For local dev
+CONNECTOR_POSTGRES_DB=finagentx_developer
+CONNECTOR_APP_DB_PASSWORD=your_password
+CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
+CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE=/path/to/secrets/google_oauth_client_secret.txt
+```
+
+2. **Set up Google OAuth client secret**:
 
 ```bash
 # Copy secrets template if not already done
 cp -r secrets.example secrets
 
-# Edit Google OAuth client secret in secrets/
+# Add your Google OAuth client secret
 echo "your-client-secret" > secrets/google_oauth_client_secret.txt
 ```
 
-2. **Configure connector settings**:
+3. **Configure connector-specific settings** (optional):
 
 ```bash
 cp connectors/.env.example connectors/.env
-# Edit connectors/.env to set Google OAuth client ID and other settings
+# Edit connectors/.env for connector-specific overrides only
 ```
 
 In `connectors/.env`:
 ```env
-CONNECTOR_GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
-CONNECTOR_GOOGLE_DRIVE_FOLDER_ID=  # Optional
+# Only connector-specific settings here
+CONNECTOR_GOOGLE_DRIVE_FOLDER_ID=  # Optional: specific folder to sync
 CONNECTOR_GOOGLE_CALENDAR_ID=primary
 ```
 
-**Note:**
-- **Google OAuth client ID** is in `connectors/.env` (not a secret, like `OAUTH2_CLIENT_ID`)
-- **Google OAuth client secret** is in `secrets/` directory (Docker secrets pattern)
-- **Database, Keycloak, OAuth2** settings are inherited from main `.env` and `docker-compose.yml`
-- See `@/Users/a80849875/code/finagentx/docker-compose.yml:266-298` for connector service configuration
+**Configuration Pattern:**
+- ✅ **Shared settings** → Root `.env` (database, OAuth, etc.)
+- ✅ **Connector-specific** → `connectors/.env` (folder IDs, etc.)
+- ✅ **Secrets** → `secrets/` directory (never committed)
+- ✅ **No duplication** between files
 
 ### Running with Docker
 
@@ -107,16 +130,18 @@ This displays a configuration summary table. **Check the following**:
 
 1. **Google Cloud Project** with Drive and/or Calendar APIs enabled
 2. **OAuth 2.0 Client ID** (Desktop app type)
-3. **Client secret JSON file** downloaded from Google Cloud Console
+3. **Google OAuth credentials** configured in environment variables and secrets
 4. **PostgreSQL database** running (via `docker compose up -d postgres`)
 
-### Step 1: Get OAuth Client Credentials
+### Step 1: Configure OAuth Client Credentials
 
 1. Go to [Google Cloud Console - Credentials](https://console.cloud.google.com/apis/credentials)
 2. Click **"Create Credentials"** → **"OAuth client ID"**
 3. Choose **"Desktop app"** as application type
-4. Download the JSON file
-5. Save it as `connectors/client_secret.json`
+4. Copy the **Client ID** and **Client Secret**
+5. Add to your configuration:
+   - Set `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID` in `.env`
+   - Set client secret in `secrets/google_oauth_client_secret.txt`
 
 ### Step 2: Run OAuth Flow Locally
 
@@ -126,24 +151,22 @@ The OAuth flow must run on your local machine (not in Docker) because it needs t
 # Navigate to connectors directory
 cd connectors
 
-# Install dependencies locally (one-time setup)
-pip install google-auth-oauthlib google-api-python-client sqlalchemy psycopg2-binary
-
 # Ensure database is running
 docker compose up -d postgres
 
 # Run database migrations
 make db-migrate
 
-# Run the OAuth setup script
-python scripts/google_oauth_setup.py --user-email your@email.com --provider google
+# Run the OAuth setup script (syncs dependencies first, then opens browser)
+make google-oauth-setup email=your@email.com
 
 # For specific providers
-python scripts/google_oauth_setup.py --user-email your@email.com --provider google_drive
-python scripts/google_oauth_setup.py --user-email your@email.com --provider google_calendar
+make google-oauth-setup email=your@email.com provider=google_drive
+make google-oauth-setup email=your@email.com provider=google_calendar
 ```
 
 This will:
+- Sync local dependencies with `uv sync` (if not already synced)
 - Open a browser window for Google sign-in
 - **Save OAuth tokens directly to PostgreSQL** (`connectors.oauth_tokens` table)
 - Tokens are stored per user and provider
@@ -182,8 +205,9 @@ For server-side applications, use a service account instead of OAuth:
 - Use the `scripts/google_oauth_setup.py` script directly
 
 **"Invalid client secret"**
-- Make sure you downloaded the correct OAuth client credentials (Desktop app type)
-- The file should be named `client_secret.json` in the connectors directory
+- Make sure you created OAuth client credentials with "Desktop app" type
+- Verify `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID` is set in `.env`
+- Verify client secret is in `secrets/google_oauth_client_secret.txt`
 
 **"Tokens not found in database"**
 - Run the OAuth setup script first: `python scripts/google_oauth_setup.py --user-email <email> --provider google`

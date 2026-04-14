@@ -21,6 +21,12 @@ ENV/
 # Secrets (file-based, created by `make init-secrets`)
 secrets/
 
+# Google OAuth credentials (if using JSON file method)
+client_secret.json
+**/client_secret.json
+credentials.json
+**/credentials.json
+
 # Data directories (mounted via Docker volumes)
 data/
 
