@@ -1,7 +1,7 @@
 .PHONY: help init-secrets env \
        build up up-flower up-connector down logs ps clean shell restart \
        db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp \
-       start-api \
+       start-api status \
        inspect-index token pull-ollama-llama3 \
        lint format check \
        connector-build connector-migrate
@@ -28,6 +28,7 @@ help:
 	@echo "  restart        Rebuild and restart all services"
 	@echo "  logs           Tail logs (pass s=<service> for one service)"
 	@echo "  ps             Show running containers"
+	@echo "  status         Check health status of all services"
 	@echo "  clean          Stop containers, remove volumes and images"
 	@echo "  shell          Open a shell in the API container"
 	@echo ""
@@ -121,6 +122,30 @@ clean:
 
 shell:
 	$(DC) exec api /bin/sh
+
+# ── Status Checks ─────────────────────────────────────────────
+status:
+	@echo "=== FinAgentX Service Status ==="
+	@echo ""
+	@echo "[API]"
+	@curl -sf http://localhost:8000/health > /dev/null && echo "✓ API is healthy" || echo "✗ API is unhealthy"
+	@echo ""
+	@echo "[PostgreSQL]"
+	@$(DC) exec -T postgres pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-finagentx} > /dev/null 2>&1 && echo "✓ PostgreSQL is healthy" || echo "✗ PostgreSQL is unhealthy"
+	@echo ""
+	@echo "[Redis]"
+	@$(DC) exec -T redis redis-cli ping > /dev/null 2>&1 && echo "✓ Redis is healthy" || echo "✗ Redis is unhealthy"
+	@echo ""
+	@echo "[Ollama]"
+	@$(DC) exec -T ollama ollama list > /dev/null 2>&1 && echo "✓ Ollama is healthy" || echo "✗ Ollama is unhealthy"
+	@echo ""
+	@echo "[Keycloak]"
+	@curl -sf http://localhost:8080/health/ready > /dev/null 2>&1 && echo "✓ Keycloak is healthy" || echo "✗ Keycloak is unhealthy"
+	@echo ""
+	@echo "[Connector]"
+	@$(DC) --profile connector run --rm connector python -m connectors status > /dev/null 2>&1 && echo "✓ Connector is configured" || echo "✗ Connector is not configured"
+	@echo ""
+	@echo "=== All Services Checked ==="
 
 # ── Database (runs inside the API container) ────────────────────────
 db-bootstrap:	# Create app DB user and database (idempotent)

@@ -70,12 +70,34 @@ CONNECTOR_GOOGLE_CALENDAR_ID=primary
 make connector-build      # Build connector image
 make connector-migrate    # Run database migrations
 make up-connector        # Start all services including connector
-
-# Run connector commands
-docker compose --profile connector run --rm connector python -m connectors status
-
-# See individual connector READMEs for specific sync commands
 ```
+
+#### Verify Configuration
+
+**Before running any sync operations**, verify your connector configuration is correct:
+
+This command spins up the connector service temporarily, runs a status check against the connectors package, and then cleans up the container afterward.
+
+```bash
+docker compose --profile connector run --rm connector python -m connectors status
+```
+
+This displays a configuration summary table. **Check the following**:
+
+✅ **Database URL** - Should point to `postgres:5432` (Docker service)
+✅ **Google Auth Mode** - Should be `oauth` (not `service_account` for personal data)
+✅ **OAuth Client ID** - Should show your Google OAuth client ID
+✅ **OAuth Client Secret** - Should show `***` (indicates secret is loaded)
+✅ **OAuth Tokens** - Should say `Stored in PostgreSQL database`
+✅ **Index Endpoint** - Should point to `http://localhost:8000` or `http://api:8000`
+
+**If any values are missing or incorrect:**
+- Check your `connectors/.env` file for connector-specific settings
+- Check `secrets/google_oauth_client_secret.txt` exists
+- Verify main `.env` file has database and OAuth2 settings
+- Rebuild the connector image: `make connector-build`
+
+**Once configuration is verified**, proceed to sync commands (see individual connector READMEs below).
 
 ## Google OAuth Setup
 
