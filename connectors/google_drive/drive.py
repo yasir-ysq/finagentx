@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 from datetime import datetime
@@ -225,25 +226,55 @@ class GoogleDriveConnector(BaseConnector):
             logger.error(f"Error during Google Drive sync: {e}")
             raise
 
+    # Google Workspace types that can be exported → target MIME type
+    _EXPORT_MIME_TYPES: dict[str, str] = {
+        "application/vnd.google-apps.document": "text/plain",
+        "application/vnd.google-apps.spreadsheet": "text/csv",
+    }
+
+    # Regular (binary/text) MIME types that are worth indexing
+    _INDEXABLE_MIME_TYPES: frozenset[str] = frozenset(
+        {
+            "application/pdf",
+            "text/plain",
+            "text/markdown",
+            "text/html",
+            "text/csv",
+            "application/msword",  # .doc
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",  # .docx
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",  # .xlsx
+            "application/vnd.ms-excel",  # .xls
+        }
+    )
+
     def _process_file(self, file: dict[str, Any]) -> None:
         """Process a single file from Google Drive."""
         file_id = file["id"]
         file_name = file["name"]
         mime_type = file["mimeType"]
 
-        # Skip Google Workspace files for now (they need export)
+        # Google Workspace files: export supported types, skip the rest
         if mime_type.startswith("application/vnd.google-apps"):
-            logger.info(f"Skipping Google Workspace file: {file_name}")
-            return
+            export_mime = self._EXPORT_MIME_TYPES.get(mime_type)
+            if export_mime is None:
+                logger.debug(f"Skipping Google Workspace type '{mime_type}': {file_name}")
+                return
+        else:
+            export_mime = None
+            # Regular files: only index allowlisted MIME types
+            if mime_type not in self._INDEXABLE_MIME_TYPES:
+                logger.debug(f"Skipping non-indexable type '{mime_type}': {file_name}")
+                return
 
-        # Download file content
+        # Download or export file content
         try:
-            request = self.service.files().get_media(fileId=file_id)
-
-            # Download to memory
-            import io
-
             file_content = io.BytesIO()
+            if export_mime:
+                request = self.service.files().export_media(fileId=file_id, mimeType=export_mime)
+                mime_type = export_mime
+            else:
+                request = self.service.files().get_media(fileId=file_id)
+
             downloader = MediaIoBaseDownload(file_content, request)
             done = False
 
