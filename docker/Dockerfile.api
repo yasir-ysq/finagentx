@@ -41,6 +41,7 @@ COPY --from=builder /app/.venv /app/.venv
 
 # Copy application source code
 COPY src/ ./src/
+COPY shared/ ./shared/
 COPY alembic/ ./alembic/
 COPY alembic.ini ./
 COPY scripts/ ./scripts/

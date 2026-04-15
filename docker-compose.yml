@@ -283,6 +283,8 @@ services:
       CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE: /run/secrets/google_oauth_client_secret
       # OAuth callback URL for browser authentication
       CONNECTOR_OAUTH_CALLBACK_URL: http://localhost:8082
+      # Index endpoint - use Docker service name 'api' instead of localhost
+      CONNECTOR_INDEX_ENDPOINT: http://api:8000
     ports:
       - "${CONNECTOR_OAUTH_PORT_PUBLISH:-8082}:8080"  # OAuth callback port
     volumes:

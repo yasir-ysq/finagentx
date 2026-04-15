@@ -27,33 +27,41 @@ class ConnectorState:
 
     def get_state(self, key: str) -> str | None:
         """Get a state value."""
-        result = self.db.execute(
-            text("""
-                SELECT value FROM connectors.connector_state
-                WHERE connector_name = :connector_name AND key = :key
-            """),
-            {"connector_name": self.connector_name, "key": key},
-        )
-        row = result.fetchone()
-        return row[0] if row else None
+        try:
+            result = self.db.execute(
+                text("""
+                    SELECT value FROM connectors.connector_state
+                    WHERE connector_name = :connector_name AND key = :key
+                """),
+                {"connector_name": self.connector_name, "key": key},
+            )
+            row = result.fetchone()
+            return row[0] if row else None
+        except Exception:
+            self.db.rollback()
+            raise
 
     def set_state(self, key: str, value: str) -> None:
         """Set a state value."""
-        self.db.execute(
-            text("""
-                INSERT INTO connectors.connector_state (connector_name, key, value, updated_at)
-                VALUES (:connector_name, :key, :value, :updated_at)
-                ON CONFLICT (connector_name, key)
-                DO UPDATE SET value = :value, updated_at = :updated_at
-            """),
-            {
-                "connector_name": self.connector_name,
-                "key": key,
-                "value": value,
-                "updated_at": datetime.utcnow(),
-            },
-        )
-        self.db.commit()
+        try:
+            self.db.execute(
+                text("""
+                    INSERT INTO connectors.connector_state (connector_name, key, value, updated_at)
+                    VALUES (:connector_name, :key, :value, :updated_at)
+                    ON CONFLICT (connector_name, key)
+                    DO UPDATE SET value = :value, updated_at = :updated_at
+                """),
+                {
+                    "connector_name": self.connector_name,
+                    "key": key,
+                    "value": value,
+                    "updated_at": datetime.utcnow(),
+                },
+            )
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
 
 
 class SyncManifest:
@@ -64,33 +72,41 @@ class SyncManifest:
 
     def get_content_hash(self, content_id: str) -> str | None:
         """Get the stored hash for a content ID."""
-        result = self.db.execute(
-            text("""
-                SELECT content_hash FROM connectors.sync_manifest
-                WHERE content_id = :content_id
-            """),
-            {"content_id": content_id},
-        )
-        row = result.fetchone()
-        return row[0] if row else None
+        try:
+            result = self.db.execute(
+                text("""
+                    SELECT content_hash FROM connectors.sync_manifest
+                    WHERE content_id = :content_id
+                """),
+                {"content_id": content_id},
+            )
+            row = result.fetchone()
+            return row[0] if row else None
+        except Exception:
+            self.db.rollback()
+            raise
 
     def set_content_hash(self, content_id: str, content_hash: str, metadata: dict[str, Any] | None = None) -> None:
         """Set the hash for a content ID."""
-        self.db.execute(
-            text("""
-                INSERT INTO connectors.sync_manifest (content_id, content_hash, metadata, updated_at)
-                VALUES (:content_id, :content_hash, :metadata, :updated_at)
-                ON CONFLICT (content_id)
-                DO UPDATE SET content_hash = :content_hash, metadata = :metadata, updated_at = :updated_at
-            """),
-            {
-                "content_id": content_id,
-                "content_hash": content_hash,
-                "metadata": json.dumps(metadata) if metadata else None,
-                "updated_at": datetime.utcnow(),
-            },
-        )
-        self.db.commit()
+        try:
+            self.db.execute(
+                text("""
+                    INSERT INTO connectors.sync_manifest (content_id, content_hash, metadata_json, updated_at)
+                    VALUES (:content_id, :content_hash, :metadata_json, :updated_at)
+                    ON CONFLICT (content_id)
+                    DO UPDATE SET content_hash = :content_hash, metadata_json = :metadata_json, updated_at = :updated_at
+                """),
+                {
+                    "content_id": content_id,
+                    "content_hash": content_hash,
+                    "metadata_json": json.dumps(metadata) if metadata else None,
+                    "updated_at": datetime.utcnow(),
+                },
+            )
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
 
     def is_content_changed(self, content_id: str, content: bytes | str) -> bool:
         """Check if content has changed since last sync."""
@@ -160,19 +176,21 @@ class BaseConnector(ABC):
         files = {}
         data = {"metadata": json.dumps(metadata)}
 
+        filename = metadata.get("title", "content")
+
         if isinstance(content, bytes):
-            files["file"] = ("content", content, "application/octet-stream")
+            files["file"] = (filename, content, "application/octet-stream")
         else:
-            files["file"] = ("content", content.encode("utf-8"), "text/plain")
+            files["file"] = (filename, content.encode("utf-8"), "text/plain")
 
         try:
             response = self.http_client.post(
-                f"{self.config.index_endpoint}/api/v1/index/upload",
+                f"{self.config.index_endpoint}/api/v1/documents/",
                 files=files,
                 data=data,
             )
 
-            if response.status_code == 200:
+            if response.status_code in (200, 202):
                 logger.info(f"Successfully indexed content: {metadata.get('title', 'unknown')}")
             else:
                 logger.error(f"Failed to index content: {response.text}")
