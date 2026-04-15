@@ -276,13 +276,16 @@ services:
       CONNECTOR_APP_DB_PASSWORD_FILE: /run/secrets/pg_password
       CONNECTOR_POSTGRES_DB: ${POSTGRES_DB}
       # OAuth2 settings - use secret file
-      CONNECTOR_OAUTH2_ENABLED: "false"
+      CONNECTOR_OAUTH2_ENABLED: "true"
       CONNECTOR_OAUTH2_CLIENT_ID: ${OAUTH2_CLIENT_ID}
       CONNECTOR_OAUTH2_CLIENT_SECRET_FILE: /run/secrets/oauth2_client_secret
       # Google OAuth credentials - client secret only (client ID is not secret)
       CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE: /run/secrets/google_oauth_client_secret
       # OAuth callback URL for browser authentication
       CONNECTOR_OAUTH_CALLBACK_URL: http://localhost:8082
+      # Keycloak URL for connector OAuth2 (Docker service name)
+      CONNECTOR_KEYCLOAK_URL: ${KEYCLOAK_URL}
+      CONNECTOR_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
       # Index endpoint - use Docker service name 'api' instead of localhost
       CONNECTOR_INDEX_ENDPOINT: http://api:8000
     ports:
@@ -296,6 +299,8 @@ services:
       - google_oauth_client_secret
     depends_on:
       postgres:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     profiles:
       - connector

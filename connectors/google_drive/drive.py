@@ -187,7 +187,10 @@ class GoogleDriveConnector(BaseConnector):
             folder_id = self.config.google_drive_folder_id or "root"
 
             page_token = sync_token if sync_token and sync_token != "complete" else None
-            files_processed = 0
+            files_listed = 0
+            files_indexed = 0
+            files_skipped = 0
+            files_failed = 0
 
             while True:
                 query = f"'{folder_id}' in parents and trashed=false"
@@ -206,8 +209,14 @@ class GoogleDriveConnector(BaseConnector):
                 files = results.get("files", [])
 
                 for file in files:
-                    self._process_file(file)
-                    files_processed += 1
+                    files_listed += 1
+                    result = self._process_file(file)
+                    if result is True:
+                        files_indexed += 1
+                    elif result is False:
+                        files_failed += 1
+                    else:  # None — skipped
+                        files_skipped += 1
 
                 page_token = results.get("nextPageToken")
                 if not page_token:
@@ -215,9 +224,16 @@ class GoogleDriveConnector(BaseConnector):
 
             # Update sync state
             self.state.set_state("sync_token", page_token or "complete")
-            self.state.set_state("last_sync", str(files_processed))
+            self.state.set_state("last_sync", str(files_indexed))
 
-            logger.info(f"Google Drive sync completed. Processed {files_processed} files.")
+            logger.info(
+                "Google Drive sync completed. "
+                f"Listed={files_listed}  Indexed={files_indexed}  "
+                f"Skipped={files_skipped}  Failed={files_failed}"
+            )
+
+            if files_failed:
+                logger.warning(f"{files_failed} file(s) failed to index — re-run sync to retry.")
 
         except HttpError as e:
             logger.error(f"Google Drive API error: {e}")
@@ -230,6 +246,19 @@ class GoogleDriveConnector(BaseConnector):
     _EXPORT_MIME_TYPES: dict[str, str] = {
         "application/vnd.google-apps.document": "text/plain",
         "application/vnd.google-apps.spreadsheet": "text/csv",
+    }
+
+    # MIME type → file extension (used to add missing extensions)
+    _MIME_TO_EXT: dict[str, str] = {
+        "text/plain": ".txt",
+        "text/csv": ".csv",
+        "text/markdown": ".md",
+        "text/html": ".html",
+        "application/pdf": ".pdf",
+        "application/msword": ".doc",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+        "application/vnd.ms-excel": ".xls",
     }
 
     # Regular (binary/text) MIME types that are worth indexing
@@ -247,8 +276,15 @@ class GoogleDriveConnector(BaseConnector):
         }
     )
 
-    def _process_file(self, file: dict[str, Any]) -> None:
-        """Process a single file from Google Drive."""
+    def _process_file(self, file: dict[str, Any]) -> bool | None:
+        """Process a single file from Google Drive.
+
+        Returns
+        -------
+        True  – file was successfully indexed
+        False – file should have been indexed but an error occurred
+        None  – file was skipped (unsupported type or unchanged content)
+        """
         file_id = file["id"]
         file_name = file["name"]
         mime_type = file["mimeType"]
@@ -258,13 +294,13 @@ class GoogleDriveConnector(BaseConnector):
             export_mime = self._EXPORT_MIME_TYPES.get(mime_type)
             if export_mime is None:
                 logger.debug(f"Skipping Google Workspace type '{mime_type}': {file_name}")
-                return
+                return None
         else:
             export_mime = None
             # Regular files: only index allowlisted MIME types
             if mime_type not in self._INDEXABLE_MIME_TYPES:
                 logger.debug(f"Skipping non-indexable type '{mime_type}': {file_name}")
-                return
+                return None
 
         # Download or export file content
         try:
@@ -283,11 +319,17 @@ class GoogleDriveConnector(BaseConnector):
 
             content_bytes = file_content.getvalue()
 
-            # Check if content has changed
+            # Ensure filename has an extension (Google Workspace exports lack one)
+            if not os.path.splitext(file_name)[1]:
+                ext = self._MIME_TO_EXT.get(mime_type, "")
+                if ext:
+                    file_name = f"{file_name}{ext}"
+
+            # Check if content has changed (read-only check)
             content_id = f"drive:{file_id}"
             if not self.manifest.is_content_changed(content_id, content_bytes):
                 logger.debug(f"File unchanged: {file_name}")
-                return
+                return None
 
             # Prepare metadata
             metadata = {
@@ -301,12 +343,17 @@ class GoogleDriveConnector(BaseConnector):
                 "url": f"https://drive.google.com/file/d/{file_id}/view",
             }
 
-            # Index the content
+            # Index the content — raises on failure
             self.index_content(content_bytes, metadata)
+
+            # Only update manifest hash after successful indexing
+            self.manifest.update_content_hash(content_id, content_bytes, metadata)
             logger.info(f"Indexed file: {file_name}")
+            return True
 
         except Exception as e:
             logger.error(f"Error processing file {file_name}: {e}")
+            return False
 
     def list_folders(self) -> list[dict[str, Any]]:
         """List all folders in Drive."""

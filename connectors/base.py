@@ -109,7 +109,12 @@ class SyncManifest:
             raise
 
     def is_content_changed(self, content_id: str, content: bytes | str) -> bool:
-        """Check if content has changed since last sync."""
+        """Check if content has changed since last sync.
+
+        NOTE: This is now read-only. Call ``update_content_hash`` explicitly
+        after the content has been successfully indexed so the manifest is
+        only updated on success.
+        """
         if isinstance(content, str):
             content_bytes = content.encode("utf-8")
         else:
@@ -118,12 +123,19 @@ class SyncManifest:
         current_hash = hashlib.sha256(content_bytes).hexdigest()
         stored_hash = self.get_content_hash(content_id)
 
-        if stored_hash != current_hash:
-            # Update the hash
-            self.set_content_hash(content_id, current_hash)
-            return True
+        return stored_hash != current_hash
 
-        return False
+    def update_content_hash(
+        self, content_id: str, content: bytes | str, metadata: dict[str, Any] | None = None
+    ) -> None:
+        """Persist the content hash after successful indexing."""
+        if isinstance(content, str):
+            content_bytes = content.encode("utf-8")
+        else:
+            content_bytes = content
+
+        current_hash = hashlib.sha256(content_bytes).hexdigest()
+        self.set_content_hash(content_id, current_hash, metadata)
 
 
 class BaseConnector(ABC):
@@ -149,8 +161,8 @@ class BaseConnector(ABC):
             token_url,
             data={
                 "grant_type": "client_credentials",
-                "client_id": self.config.connector_oauth2_client_id,
-                "client_secret": self.config.connector_oauth2_client_secret,
+                "client_id": self.config.oauth2_client_id,
+                "client_secret": self.config.oauth2_client_secret,
             },
         )
 
@@ -167,10 +179,18 @@ class BaseConnector(ABC):
         pass
 
     def index_content(self, content: str | bytes, metadata: dict[str, Any]) -> None:
-        """Index content to FinAgentX."""
+        """Index content to FinAgentX.
+
+        Raises
+        ------
+        RuntimeError
+            If the index endpoint is not configured or the API returns a
+            non-success status code.
+        httpx.HTTPError
+            If the HTTP request itself fails (connection refused, timeout, etc.).
+        """
         if not self.config.index_endpoint:
-            logger.warning("No index endpoint configured")
-            return
+            raise RuntimeError("No index endpoint configured (CONNECTOR_INDEX_ENDPOINT)")
 
         # Prepare the payload
         files = {}
@@ -183,20 +203,19 @@ class BaseConnector(ABC):
         else:
             files["file"] = (filename, content.encode("utf-8"), "text/plain")
 
-        try:
-            response = self.http_client.post(
-                f"{self.config.index_endpoint}/api/v1/documents/",
-                files=files,
-                data=data,
+        response = self.http_client.post(
+            f"{self.config.index_endpoint}/api/v1/documents/",
+            files=files,
+            data=data,
+        )
+
+        if response.status_code in (200, 202):
+            logger.info(f"Successfully indexed content: {metadata.get('title', 'unknown')}")
+        else:
+            raise RuntimeError(
+                f"Failed to index content '{metadata.get('title', 'unknown')}': "
+                f"HTTP {response.status_code} – {response.text}"
             )
-
-            if response.status_code in (200, 202):
-                logger.info(f"Successfully indexed content: {metadata.get('title', 'unknown')}")
-            else:
-                logger.error(f"Failed to index content: {response.text}")
-
-        except Exception as e:
-            logger.error(f"Error indexing content: {e}")
 
     def close(self) -> None:
         """Clean up resources."""

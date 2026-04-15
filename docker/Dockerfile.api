@@ -56,7 +56,7 @@ RUN mkdir -p /app/data/uploads /app/data/faiss_index && \
 
 # Put the venv on PATH so `python`, `celery`, `uvicorn`, `alembic` resolve
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONPATH="/app/src" \
+    PYTHONPATH="/app/src:/app" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
