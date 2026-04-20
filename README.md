@@ -29,6 +29,7 @@ cd finagentx
 
 # First-time setup (5-10 min)
 make setup
+# For subsequent starts: make up
 
 # Verify installation
 make status
@@ -40,12 +41,15 @@ make status
 **What `make setup` does:**
 - Starts all services (API, PostgreSQL, Keycloak, Ollama)
 - Creates database schema
+- Runs database migrations
 - Pulls LLM model
 - Configures environment
 
+**For subsequent starts, use:** `make up`
+
 **Common commands:**
 - `make build` - Build services only (without starting)
-- `make up` - Build and start services
+- `make up` - Build and start services (without migrations)
 - `make down` - Stop services (data persists)
 - `make ps` - Check service status
 - `make logs` - View logs
