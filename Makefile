@@ -20,7 +20,7 @@ help:
 	@echo ""
 	@echo "Docker"
 	@echo "  build          Build Docker images"
-	@echo "  up             Start services without migrations (dev setup)"
+	@echo "  up             Build and start services (without migrations)"
 	@echo "  start-api      Start API service with migrations (after db setup)"
 	@echo "  up-flower      Start all services with migrations (production-like)"
 	@echo "  up-connector   Start all services + Connector with migrations"
