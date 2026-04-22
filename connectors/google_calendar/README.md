@@ -65,7 +65,7 @@ docker compose --profile connector run --rm connector python -m connectors calen
 make list-calendars user-email=your-email@example.com
 
 # Sync events from primary calendar
-docker compose --profile connector run --rm connector python -m connectors calendar sync --oauth --user-email your-email@example.com
+make connector-sync-calendar email=your-email@example.com
 
 # Sync events from specific calendar
 docker compose --profile connector run --rm connector python -m connectors calendar sync --oauth --user-email your-email@example.com --calendar-id your-email@gmail.com

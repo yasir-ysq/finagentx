@@ -66,3 +66,12 @@ make status
 - **[Data Architecture](docs/data-architecture.md)** - Data models and storage patterns
 - **[Deployment Architecture](docs/deployment-architecture.md)** - Production deployment guide
 - **[Connectors](connectors/README.md)** - External service integration (Google Drive, Calendar)
+
+### API Reference
+
+| Resource | URL | Port | Description |
+|---|---|---|---|
+| API Documentation | http://localhost:8000/docs | 8000 | Swagger UI docs |
+| OpenAPI Spec | http://localhost:8000/openapi.json | 8000 | JSON API specification |
+
+> **Tip:** You can import `http://localhost:8000/openapi.json` directly into Postman to get a full collection of all API endpoints.

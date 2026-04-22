@@ -4,7 +4,7 @@
        start-api status \
        inspect-index token pull-ollama-llama3 \
        lint format check \
-       connector-build connector-migrate
+       connector-build connector-db-migrate connector-sync-drive connector-sync-calendar
 
 # ── Docker Compose shorthand helper ─────────────────────────────
 SHELL := /bin/bash
@@ -56,7 +56,9 @@ help:
 	@echo ""
 	@echo "Connectors (see connectors/Makefile for more)"
 	@echo "  connector-build   Build connector Docker image"
-	@echo "  connector-migrate Run connector database migrations"
+	@echo "  connector-db-migrate Run connector database migrations"
+	@echo "  connector-sync-drive Sync Google Drive (pass email=you@example.com)"
+	@echo "  connector-sync-calendar Sync Google Calendar (pass email=you@example.com)"
 	@echo ""
 
 # ── Setup ─────────────────────────────────────────────────
@@ -193,12 +195,18 @@ format:
 check:
 	$(RUN) pre-commit run --all-files
 
-# ── Connectors ───────────────────────────────────────
+# ── Connectors (wrappers — logic lives in connectors/Makefile) ───────
 connector-build:
-	$(DC) --profile connector build connector
+	$(MAKE) -C connectors build
 
-connector-migrate:
-	$(DC) --profile connector run --rm connector alembic upgrade head
+connector-db-migrate:
+	$(MAKE) -C connectors db-migrate
+
+connector-sync-drive:
+	$(MAKE) -C connectors sync-drive email="$(email)"
+
+connector-sync-calendar:
+	$(MAKE) -C connectors sync-calendar email="$(email)"
 
 # ── OAuth2 / Keycloak ─────────────────────────────────
 # Fetch an access token using the client-credentials grant.
