@@ -207,10 +207,13 @@ class GoogleDriveConnector(BaseConnector):
                 )
 
                 files = results.get("files", [])
+                logger.info(f"Found {len(files)} files")
 
                 for file in files:
                     files_listed += 1
+                    logger.info(f"Processing file: {file.get('name')}")
                     result = self._process_file(file)
+                    logger.info(f"File: {file.get('name')} - processing result: {result}")
                     if result is True:
                         files_indexed += 1
                     elif result is False:
@@ -264,15 +267,9 @@ class GoogleDriveConnector(BaseConnector):
     # Regular (binary/text) MIME types that are worth indexing
     _INDEXABLE_MIME_TYPES: frozenset[str] = frozenset(
         {
-            "application/pdf",
-            "text/plain",
-            "text/markdown",
-            "text/html",
-            "text/csv",
-            "application/msword",  # .doc
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",  # .docx
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",  # .xlsx
-            "application/vnd.ms-excel",  # .xls
+            "text/plain",  # .txt
+            "text/markdown",  # .md
+            "text/csv",  # .csv
         }
     )
 
@@ -293,13 +290,13 @@ class GoogleDriveConnector(BaseConnector):
         if mime_type.startswith("application/vnd.google-apps"):
             export_mime = self._EXPORT_MIME_TYPES.get(mime_type)
             if export_mime is None:
-                logger.debug(f"Skipping Google Workspace type '{mime_type}': {file_name}")
+                logger.info(f"Skipping Google Workspace type '{mime_type}': {file_name}")
                 return None
         else:
             export_mime = None
             # Regular files: only index allowlisted MIME types
             if mime_type not in self._INDEXABLE_MIME_TYPES:
-                logger.debug(f"Skipping non-indexable type '{mime_type}': {file_name}")
+                logger.info(f"Skipping non-indexable type '{mime_type}': {file_name}")
                 return None
 
         # Download or export file content
@@ -328,7 +325,7 @@ class GoogleDriveConnector(BaseConnector):
             # Check if content has changed (read-only check)
             content_id = f"drive:{file_id}"
             if not self.manifest.is_content_changed(content_id, content_bytes):
-                logger.debug(f"File unchanged: {file_name}")
+                logger.info(f"File unchanged: {file_name}")
                 return None
 
             # Prepare metadata

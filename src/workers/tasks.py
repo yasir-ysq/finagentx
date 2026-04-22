@@ -50,10 +50,12 @@ def extract_text(file_path: str) -> str:
         logger.error("unsupported file type: %s", ext)
         raise ValueError(f"Unsupported file type: {ext}")
 
+    # pdf is currently disabled
     if ext == ".pdf":
         return load_text_from_pdf(file_path)
     elif ext == ".csv":
         return load_text_from_csv(file_path)
+    # excel is currently disabled
     elif ext in {".xlsx", ".xls"}:
         return load_text_from_excel(file_path)
     elif ext in PLAINTEXT_EXTENSIONS:

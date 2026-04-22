@@ -162,12 +162,10 @@ Once tokens are in the database, the connector can use them:
 
 ```bash
 # Sync Google Drive
-docker compose --profile connector run --rm connector \
-  python -m connectors drive sync --user-email your@email.com
+make connector-sync-drive email=your@email.com
 
 # Sync Google Calendar
-docker compose --profile connector run --rm connector \
-  python -m connectors calendar sync --user-email your@email.com
+make connector-sync-calendar email=your@email.com
 ```
 
 ### Alternative: Service Account (Recommended for Production)

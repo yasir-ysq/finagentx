@@ -66,8 +66,8 @@ docker compose --profile connector run --rm connector python -m connectors drive
 # From connectors/ directory
 make list-drive-files user-email=your-email@example.com
 
-# Sync files
-docker compose --profile connector run --rm connector python -m connectors drive sync --oauth --user-email your-email@example.com
+# Sync files (from repo root)
+make connector-sync-drive email=your-email@example.com
 
 # Sync specific folder
 docker compose --profile connector run --rm connector python -m connectors drive sync --oauth --user-email your-email@example.com --folder-id YOUR_FOLDER_ID
