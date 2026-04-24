@@ -2,7 +2,7 @@
 
 This guide explains how the FinAgentX project is configured to work with **Anthropic Claude Code** (the agentic AI coding tool). If you've used Windsurf Cascade with `.windsurfrules` / workflows, this will feel familiar — the concepts map directly.
 
-> **Note:** This project supports multiple AI coding assistants. See `docs/ai-assistants.md` for the full picture. Both Claude Code and Windsurf specs are kept in sync.
+> **Note:** This project supports multiple AI coding assistants. See `docs/ai-coding-assistants.md` for the full picture. Claude Code, Windsurf, and GitHub Copilot specs are all kept in sync.
 
 ---
 
@@ -10,8 +10,9 @@ This guide explains how the FinAgentX project is configured to work with **Anthr
 
 | What you want | How to do it |
 |---|---|
-| Always-on project rules | Edit `CLAUDE.md` |
+| Always-on project rules | Edit `CLAUDE.md` (project memory) |
 | Reusable multi-step task | Add a command in `.claude/commands/` |
+| Teach Claude a new capability | Add a Skill in `.claude/skills/` |
 | Run a custom command | Type `/project:command-name` in Claude Code |
 
 ---
@@ -49,15 +50,15 @@ Claude Code reads this file **automatically at the start of every session**. It 
 - You want to prevent Claude from making a common mistake
 - You change tooling (e.g., switch from Ruff to something else)
 
-> **Important:** When editing `CLAUDE.md`, also update `.windsurfrules` to keep them in sync (and vice versa). The content should be identical except for tool-specific headers.
+> **Important:** When editing `CLAUDE.md`, also update `.windsurfrules` and `.github/copilot-instructions.md` to keep them in sync (and vice versa). The content should be identical except for tool-specific headers.
 
 ---
 
-## 2. Custom Commands — Reusable Task Playbooks
+## 2. Custom Slash Commands — Reusable Task Playbooks
 
 **Directory:** `.claude/commands/`
 
-Custom commands are step-by-step instructions that Claude Code follows when you invoke them with `/project:command-name`. They're the equivalent of Windsurf workflows.
+Custom slash commands are step-by-step instructions that Claude Code follows when you invoke them with `/project:command-name`. They're the equivalent of Windsurf workflows and Copilot prompt files.
 
 ### Available Commands
 
@@ -98,7 +99,47 @@ Unlike Windsurf workflows, Claude Code commands do not use YAML frontmatter. The
 
 ---
 
-## 3. Custom Commands vs Makefile — What's the Difference?
+## 3. Skills — Reusable Capability Bundles
+
+**Directory:** `.claude/skills/` (project) or `~/.claude/skills/` (personal)
+
+**Skills** are an official Claude Code feature — richer than simple commands. Each Skill is a directory containing a `SKILL.md` instruction file plus optional supporting files (templates, examples, scripts, reference docs).
+
+> **Portability note:** The `SKILL.md` format Claude Code introduced is now an [open **Agent Skills** standard](https://agentskills.io) implemented natively by **GitHub Copilot** (`.github/skills/`) and **Windsurf Cascade** (`.windsurf/skills/`). A skill authored for Claude Code can be reused in Copilot and Windsurf with no modification — see `docs/ai-coding-assistants.md` for the cross-tool picture.
+
+### How Skills differ from Commands
+
+| | Custom Commands | Skills |
+|---|---|---|
+| **Location** | `.claude/commands/` | `.claude/skills/` or `~/.claude/skills/` |
+| **Invocation** | Explicit: `/project:command-name` | Automatic: Claude discovers and uses them when relevant |
+| **Structure** | Single Markdown file | Directory with `SKILL.md` + optional supporting files |
+| **Purpose** | Step-by-step task playbook | Teach Claude a new capability or domain expertise |
+| **Equivalent in other tools** | Windsurf workflows, Copilot prompts | **Windsurf Cascade Skills** (`.windsurf/skills/`) and **GitHub Copilot Agent Skills** (`.github/skills/`) — both implement the same [Agent Skills open standard](https://agentskills.io), so `SKILL.md` bundles are portable across all three tools |
+
+### Skill directory structure
+
+```
+.claude/skills/<skill-name>/
+  SKILL.md                    # Required — main instructions
+  templates/                  # Optional — file templates for Claude to fill in
+  examples/                   # Optional — example outputs showing expected format
+  scripts/                    # Optional — scripts Claude can execute
+  reference.md                # Optional — detailed reference documentation
+```
+
+### When to use a Skill vs a Command
+
+| Use a... | When... |
+|---|---|
+| **Custom command** | You have a specific multi-step task (e.g., "scaffold an API endpoint") |
+| **Skill** | You want to teach Claude a reusable capability with templates, examples, or scripts |
+
+> **Note:** This project currently uses custom commands for its task playbooks. Skills can be added as needed for more complex capabilities.
+
+---
+
+## 4. Commands vs Makefile — What's the Difference?
 
 ### Makefile = deterministic shell commands
 
@@ -137,7 +178,7 @@ They complement each other — custom commands often **call** Make targets as pa
 
 ---
 
-## 4. Creating New Commands
+## 5. Creating New Commands
 
 To add a new custom command:
 
@@ -152,23 +193,30 @@ To add a new custom command:
 - **Include verification steps** (lint, test, build) at the end
 - **Don't duplicate Makefile** — if a step is just a shell command, tell Claude to run the Make target instead
 
-### Also update the Windsurf equivalent
+### Also update the other tools
 
-When adding a new command, create the matching Windsurf workflow in `.windsurf/workflows/<command-name>.md` to keep both tools in sync. The step content should be identical; only the file format differs (Windsurf uses YAML frontmatter).
+When adding a new command, create the matching files for the other AI assistants:
+- Windsurf workflow: `.windsurf/workflows/<command-name>.md` (uses YAML frontmatter)
+- Copilot prompt: `.github/copilot/prompts/<command-name>.prompt.md` (uses YAML frontmatter with `mode: agent`)
+
+The step content should be identical; only the file format and location differ.
 
 ---
 
 ## Summary
 
 ```
-CLAUDE.md                               # Always-on project rules (like .windsurfrules)
+CLAUDE.md                               # Always-on project memory (like .windsurfrules)
 .claude/
-  commands/
+  commands/                             # Custom slash commands (task playbooks)
     new-api-endpoint.md                  # /project:new-api-endpoint
     new-connector.md                     # /project:new-connector
     release.md                           # /project:release
     db-migration.md                      # /project:db-migration
+  skills/                               # Skills (capability bundles with SKILL.md)
+    (project-specific skills go here)
 ```
 
-- **`CLAUDE.md`** → What Claude should always know
-- **Custom commands** → What Claude should do when asked
+- **`CLAUDE.md`** → What Claude should always know (project memory)
+- **Custom commands** → What Claude should do when asked (task playbooks)
+- **Skills** → What Claude can learn to do (reusable capabilities)

@@ -2,7 +2,7 @@
 
 This guide explains how the FinAgentX project is configured to work with **Windsurf Cascade** (the AI coding assistant built into the IDE). If you've used Anthropic's Claude Code with `CLAUDE.md` / skills, this will feel familiar — but the mechanisms are different.
 
-> **Note:** This project supports multiple AI coding assistants. Developers can use **Windsurf Cascade** or **Anthropic Claude Code** — both are configured with identical project rules and commands. See `docs/ai-assistants.md` for the full picture, or `docs/claude-code-guide.md` if you prefer Claude Code.
+> **Note:** This project supports multiple AI coding assistants. Developers can use **Windsurf Cascade**, **Anthropic Claude Code**, or **GitHub Copilot** — all are configured with identical project rules and commands. See `docs/ai-coding-assistants.md` for the full picture, or `docs/claude-code-guide.md` / `docs/copilot-guide.md` if you prefer another tool.
 
 ---
 
@@ -43,7 +43,7 @@ This is the closest equivalent to Claude Code's `CLAUDE.md`. It contains project
 | **Scope** | Per-project | Per-workspace |
 | **Purpose** | Identical — teach the AI your conventions |
 
-**Key difference:** Claude Code also supports `~/.claude/CLAUDE.md` for global user-level rules. In Windsurf, the equivalent is **Cascade Memories** — persistent context stored in a database that carries across all projects and conversations automatically.
+**Key difference:** Claude Code also supports `~/.claude/CLAUDE.md` for global user-level rules. GitHub Copilot has no persistent memory. In Windsurf, the equivalent is **Cascade Memories** — persistent context stored in a database that carries across all projects and conversations automatically.
 
 ### When to edit `.windsurfrules`
 
@@ -58,7 +58,9 @@ This is the closest equivalent to Claude Code's `CLAUDE.md`. It contains project
 
 **Directory:** `.windsurf/workflows/`
 
-Workflows are step-by-step instructions that Cascade follows when you invoke a **slash command**. They're the closest equivalent to Claude Code's "skills" or "custom commands."
+Workflows are step-by-step instructions that Cascade follows when you invoke a **slash command**. They're the closest equivalent to Claude Code's **custom slash commands** (`.claude/commands/`).
+
+> **Terminology note:** Workflows map to Claude Code *commands* and Copilot *prompt files* — user-invoked playbooks. For the auto-discovered, capability-bundle equivalent (`SKILL.md` + scripts/templates), Windsurf has its own **Cascade Skills** feature stored in `.windsurf/skills/` / `~/.codeium/windsurf/skills/`. Windsurf Skills implement the same [Agent Skills open standard](https://agentskills.io) as Claude Code and Copilot, and Cascade also discovers `.agents/skills/` (and `.claude/skills/` when Claude Code config reading is enabled). See `docs/ai-coding-assistants.md` for the cross-tool picture.
 
 ### Available Workflows
 
@@ -198,4 +200,4 @@ To add a new workflow:
 - **Workflows** → What Cascade should do when asked
 - **Memories** → What Cascade remembers from past conversations
 
-> **Keeping in sync:** When editing `.windsurfrules` or workflows, also update the Claude Code equivalents (`CLAUDE.md` and `.claude/commands/`). See `docs/ai-assistants.md` for details.
+> **Keeping in sync:** When editing `.windsurfrules` or workflows, also update the Claude Code equivalents (`CLAUDE.md` and `.claude/commands/`) and GitHub Copilot equivalents (`.github/copilot-instructions.md` and `.github/copilot/prompts/`). See `docs/ai-coding-assistants.md` for details.
