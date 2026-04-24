@@ -33,15 +33,17 @@ Claude Code reads this file **automatically at the start of every session**. It 
 - Testing requirements
 - Anti-patterns to avoid (no cross-package imports, no `datetime.utcnow()`, etc.)
 
-### How it compares to Windsurf
+### How it compares to other tools
 
-| | Claude Code (`CLAUDE.md`) | Windsurf (`.windsurfrules`) |
-|---|---|---|
-| **Location** | `CLAUDE.md` at repo root | `.windsurfrules` at repo root |
-| **Format** | Markdown, free-form | Markdown, free-form |
-| **Loaded** | Automatically every session | Automatically every conversation |
-| **Scope** | Per-project (also supports `~/.claude/CLAUDE.md` for global) | Per-workspace |
+| | Copilot (`.github/copilot-instructions.md`) | Claude Code (`CLAUDE.md`) | Windsurf (`.windsurfrules`) |
+|---|---|---|---|
+| **Location** | `.github/copilot-instructions.md` | `CLAUDE.md` at repo root | `.windsurfrules` at repo root |
+| **Format** | Markdown, free-form | Markdown, free-form | Markdown, free-form |
+| **Loaded** | Automatically every chat interaction | Automatically every session | Automatically every conversation |
+| **Scope** | Per-repository | Per-project (also supports `~/.claude/CLAUDE.md` for global) | Per-workspace |
 | **Purpose** | Identical — teach the AI your conventions |
+
+**Note:** Claude Code supports `~/.claude/CLAUDE.md` for global user-level rules. Windsurf provides **Cascade Memories** — persistent context stored in a database that carries across all projects and conversations automatically. GitHub Copilot has no persistent memory beyond the instructions file.
 
 ### When to edit `CLAUDE.md`
 
@@ -101,41 +103,39 @@ Unlike Windsurf workflows, Claude Code commands do not use YAML frontmatter. The
 
 ## 3. Skills — Reusable Capability Bundles
 
-**Directory:** `.claude/skills/` (project) or `~/.claude/skills/` (personal)
+**Skills** are richer than prompt files / workflows / custom commands: each Skill is a folder containing a `SKILL.md` (YAML frontmatter + instructions) plus optional scripts, templates, and reference assets. Unlike prompts/workflows/commands (which you invoke explicitly), Skills are **auto-discovered** by the AI when a task matches the Skill's `description`.
 
-**Skills** are an official Claude Code feature — richer than simple commands. Each Skill is a directory containing a `SKILL.md` instruction file plus optional supporting files (templates, examples, scripts, reference docs).
+All three tools implement the same open [**Agent Skills** standard](https://agentskills.io), so a `SKILL.md` bundle authored for one tool is portable across the others.
 
-> **Portability note:** The `SKILL.md` format Claude Code introduced is now an [open **Agent Skills** standard](https://agentskills.io) implemented natively by **GitHub Copilot** (`.github/skills/`) and **Windsurf Cascade** (`.windsurf/skills/`). A skill authored for Claude Code can be reused in Copilot and Windsurf with no modification — see `docs/ai-coding-assistants.md` for the cross-tool picture.
+### How Skills compare across tools
 
-### How Skills differ from Commands
-
-| | Custom Commands | Skills |
-|---|---|---|
-| **Location** | `.claude/commands/` | `.claude/skills/` or `~/.claude/skills/` |
-| **Invocation** | Explicit: `/project:command-name` | Automatic: Claude discovers and uses them when relevant |
-| **Structure** | Single Markdown file | Directory with `SKILL.md` + optional supporting files |
-| **Purpose** | Step-by-step task playbook | Teach Claude a new capability or domain expertise |
-| **Equivalent in other tools** | Windsurf workflows, Copilot prompts | **Windsurf Cascade Skills** (`.windsurf/skills/`) and **GitHub Copilot Agent Skills** (`.github/skills/`) — both implement the same [Agent Skills open standard](https://agentskills.io), so `SKILL.md` bundles are portable across all three tools |
+| | Copilot | Claude Code | Windsurf Cascade |
+|---|---|---|---|
+| **Workspace path** | `.github/skills/<name>/SKILL.md` | `.claude/skills/<name>/SKILL.md` | `.windsurf/skills/<name>/SKILL.md` |
+| **Global path** | `~/.copilot/skills/<name>/SKILL.md` | `~/.claude/skills/<name>/SKILL.md` | `~/.codeium/windsurf/skills/<name>/SKILL.md` |
+| **Cross-agent path** | `.agents/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
+| **Invocation** | Auto-discovered from `description` | Auto-discovered from `description` | Auto-discovered from `description` |
+| **Managed via** | `/skills` in chat or `chat.agentSkillsLocations` setting | Built-in (project/personal dirs) | Built-in (project/personal dirs); also reads `.claude/skills/` when enabled |
 
 ### Skill directory structure
 
 ```
-.claude/skills/<skill-name>/
-  SKILL.md                    # Required — main instructions
-  templates/                  # Optional — file templates for Claude to fill in
-  examples/                   # Optional — example outputs showing expected format
-  scripts/                    # Optional — scripts Claude can execute
+<skills-dir>/<skill-name>/
+  SKILL.md                    # Required — main instructions (YAML frontmatter + body)
+  templates/                  # Optional — file templates
+  examples/                   # Optional — example outputs
+  scripts/                    # Optional — scripts the agent can execute
   reference.md                # Optional — detailed reference documentation
 ```
 
-### When to use a Skill vs a Command
+### Skills vs Prompts / Workflows / Commands
 
 | Use a... | When... |
 |---|---|
-| **Custom command** | You have a specific multi-step task (e.g., "scaffold an API endpoint") |
-| **Skill** | You want to teach Claude a reusable capability with templates, examples, or scripts |
+| **Prompt / Workflow / Command** | You have a specific multi-step task you want to invoke explicitly (e.g., `/new-api-endpoint`) |
+| **Skill** | You want the AI to auto-apply a reusable capability (with templates, examples, or scripts) whenever the task matches |
 
-> **Note:** This project currently uses custom commands for its task playbooks. Skills can be added as needed for more complex capabilities.
+> **Note:** This project currently uses prompts/workflows/commands for its task playbooks. Skills can be added as needed for more complex capabilities — and because they follow the open standard, a single `SKILL.md` bundle works across Copilot, Claude Code, and Windsurf.
 
 ---
 

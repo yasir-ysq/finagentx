@@ -68,7 +68,7 @@ FinAgentX is a financial AI agent platform with:
 ## Custom Commands & Skills
 - This project provides custom slash commands in `.claude/commands/`. Use `/project:command-name` to invoke them.
 - Equivalent commands exist for Windsurf (`.windsurf/workflows/`) and Copilot (`.github/copilot/prompts/`).
-- **Agent Skills** (`.claude/skills/`) are richer, auto-discovered capability bundles (`SKILL.md` + optional templates/scripts). They follow the open [Agent Skills standard](https://agentskills.io), which is also implemented by GitHub Copilot (`.github/skills/`) and Windsurf Cascade (`.windsurf/skills/`); a skill placed under `.agents/skills/` is discovered by both Copilot and Windsurf for cross-agent portability.
+- **Agent Skills** (`.claude/skills/` workspace, `~/.claude/skills/` global) are richer, auto-discovered capability bundles (`SKILL.md` + optional templates/scripts). They follow the open [Agent Skills standard](https://agentskills.io), also implemented by GitHub Copilot (`.github/skills/`) and Windsurf Cascade (`.windsurf/skills/`); a skill placed under `.agents/skills/` is discovered by both Copilot and Windsurf for cross-agent portability.
 - See `docs/claude-code-guide.md` and `docs/ai-coding-assistants.md` for details.
 
 ## What NOT To Do
