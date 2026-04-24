@@ -1,7 +1,7 @@
 # FinAgentX – Project Rules for Claude Code
 # ============================================================
 # These rules are automatically loaded every session.
-# Keep in sync with `.windsurfrules` (Windsurf equivalent).
+# Keep in sync with `.windsurfrules` (Windsurf) and `.github/copilot-instructions.md` (Copilot).
 
 ## Project Overview
 FinAgentX is a financial AI agent platform with:
@@ -65,9 +65,11 @@ FinAgentX is a financial AI agent platform with:
 - Pre-commit hook `check-version-sync` ensures versions stay in sync.
 - Update `CHANGELOG.md` and create `docs/release-notes/RELEASE_NOTES_v*.md` for each release.
 
-## Custom Commands
+## Custom Commands & Skills
 - This project provides custom slash commands in `.claude/commands/`. Use `/project:command-name` to invoke them.
-- See `docs/claude-code-guide.md` for details.
+- Equivalent commands exist for Windsurf (`.windsurf/workflows/`) and Copilot (`.github/copilot/prompts/`).
+- **Agent Skills** (`.claude/skills/`) are richer, auto-discovered capability bundles (`SKILL.md` + optional templates/scripts). They follow the open [Agent Skills standard](https://agentskills.io), which is also implemented by GitHub Copilot (`.github/skills/`) and Windsurf Cascade (`.windsurf/skills/`); a skill placed under `.agents/skills/` is discovered by both Copilot and Windsurf for cross-agent portability.
+- See `docs/claude-code-guide.md` and `docs/ai-coding-assistants.md` for details.
 
 ## What NOT To Do
 - Do not import from `src/` inside `connectors/` or vice versa (except `shared/`).

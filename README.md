@@ -66,6 +66,7 @@ make status
 - **[Data Architecture](docs/data-architecture.md)** - Data models and storage patterns
 - **[Deployment Architecture](docs/deployment-architecture.md)** - Production deployment guide
 - **[Connectors](connectors/README.md)** - External service integration (Google Drive, Calendar)
+- **[AI Coding Assistants](docs/ai-coding-assistants.md)** - Copilot, Windsurf, and Claude Code configuration
 
 ### API Reference
 
