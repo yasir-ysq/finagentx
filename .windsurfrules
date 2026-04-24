@@ -1,6 +1,7 @@
 # FinAgentX – Project Rules for Cascade
 # ============================================================
 # These rules are automatically applied to every conversation.
+# Keep in sync with `CLAUDE.md` (Claude Code) and `.github/copilot-instructions.md` (Copilot).
 
 ## Project Overview
 FinAgentX is a financial AI agent platform with:
@@ -63,6 +64,12 @@ FinAgentX is a financial AI agent platform with:
 - Version is in both `pyproject.toml` (root) and `connectors/pyproject.toml`. Always bump both with `uv run python scripts/bump_version.py <version>`.
 - Pre-commit hook `check-version-sync` ensures versions stay in sync.
 - Update `CHANGELOG.md` and create `docs/release-notes/RELEASE_NOTES_v*.md` for each release.
+
+## Custom Commands & Skills
+- This project provides reusable workflows in `.windsurf/workflows/`. Invoke them with `/<command-name>` slash commands in Cascade.
+- Equivalent commands exist for Claude Code (`.claude/commands/`) and Copilot (`.github/copilot/prompts/`).
+- **Cascade Skills** (`.windsurf/skills/` workspace, `~/.codeium/windsurf/skills/` global) are richer, auto-discovered capability bundles (`SKILL.md` + optional templates/scripts). They follow the open [Agent Skills standard](https://agentskills.io), also implemented by Claude Code (`.claude/skills/`) and GitHub Copilot (`.github/skills/`); Cascade also discovers `.agents/skills/` for cross-agent portability.
+- See `docs/windsurf-guide.md` and `docs/ai-coding-assistants.md` for details.
 
 ## What NOT To Do
 - Do not import from `src/` inside `connectors/` or vice versa (except `shared/`).

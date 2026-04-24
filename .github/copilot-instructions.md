@@ -65,9 +65,11 @@ FinAgentX is a financial AI agent platform with:
 - Pre-commit hook `check-version-sync` ensures versions stay in sync.
 - Update `CHANGELOG.md` and create `docs/release-notes/RELEASE_NOTES_v*.md` for each release.
 
-## Reusable Prompts
+## Custom Prompts & Skills
 - This project provides reusable prompt files in `.github/copilot/prompts/`. Reference them with `#<prompt-name>` in Copilot Chat.
-- See `docs/copilot-guide.md` for details.
+- Equivalent commands exist for Claude Code (`.claude/commands/`) and Windsurf (`.windsurf/workflows/`).
+- **Agent Skills** (`.github/skills/` workspace, `~/.copilot/skills/` global) are richer, auto-discovered capability bundles (`SKILL.md` + optional templates/scripts). They follow the open [Agent Skills standard](https://agentskills.io), also implemented by Claude Code (`.claude/skills/`) and Windsurf Cascade (`.windsurf/skills/`); Copilot also discovers `.agents/skills/` and `.claude/skills/` (configurable via `chat.agentSkillsLocations`).
+- See `docs/copilot-guide.md` and `docs/ai-coding-assistants.md` for details.
 
 ## What NOT To Do
 - Do not import from `src/` inside `connectors/` or vice versa (except `shared/`).
