@@ -1,6 +1,9 @@
-# Database Migration
+---
+name: db-migration
+description: Create and run a database migration for the API or connectors. Use when SQLAlchemy models have been added or changed and an Alembic migration is needed.
+---
 
-Create and run a database migration for the API or connectors.
+# Database Migration
 
 ## Steps
 

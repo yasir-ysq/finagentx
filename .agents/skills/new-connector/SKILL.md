@@ -1,6 +1,9 @@
-# New Connector
+---
+name: new-connector
+description: Add a new external connector (e.g., Slack, OneDrive, Salesforce) to the connectors package. Use when integrating a new external service into FinAgentX.
+---
 
-Add a new external connector (e.g., Slack, OneDrive, Salesforce) to the connectors package.
+# New Connector
 
 ## Steps
 

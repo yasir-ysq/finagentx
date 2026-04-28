@@ -1,6 +1,9 @@
-# Release Preparation
+---
+name: release
+description: Prepare a new release following the Release Branch methodology documented in docs/release-process.md. Use when cutting a new version.
+---
 
-Prepare a new release following the Release Branch methodology documented in `docs/release-process.md`.
+# Release Preparation
 
 ## Steps
 

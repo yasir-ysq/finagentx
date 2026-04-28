@@ -1,6 +1,6 @@
 # Claude Code AI Assistant Guide
 
-This guide explains how the FinAgentX project is configured to work with **Anthropic Claude Code** (the agentic AI coding tool). If you've used Windsurf Cascade with `.windsurfrules` / workflows, this will feel familiar — the concepts map directly.
+This guide explains how the FinAgentX project is configured to work with **Anthropic Claude Code** (the agentic AI coding tool). If you've used Windsurf Cascade or GitHub Copilot, this will feel familiar — the concepts map directly.
 
 > **Note:** This project supports multiple AI coding assistants. See `docs/ai-coding-assistants.md` for the full picture. Claude Code, Windsurf, and GitHub Copilot specs are all kept in sync.
 
@@ -10,18 +10,17 @@ This guide explains how the FinAgentX project is configured to work with **Anthr
 
 | What you want | How to do it |
 |---|---|
-| Always-on project rules | Edit `CLAUDE.md` (project memory) |
-| Reusable multi-step task | Add a command in `.claude/commands/` |
-| Teach Claude a new capability | Add a Skill in `.claude/skills/` |
-| Run a custom command | Type `/project:command-name` in Claude Code |
+| Always-on project rules | Edit `AGENTS.md` (`CLAUDE.md` is a symlink) |
+| Reusable multi-step task | Add a skill in `.agents/skills/` |
+| Run a skill | Type `/skill-name` in Claude Code |
 
 ---
 
-## 1. `CLAUDE.md` — Project Rules (Always On)
+## 1. `AGENTS.md` — Project Rules (Always On)
 
-**File:** `CLAUDE.md` (repo root)
+**File:** `AGENTS.md` (repo root) — `CLAUDE.md` is a **symlink** to `AGENTS.md`.
 
-Claude Code reads this file **automatically at the start of every session**. It contains the same project conventions as Windsurf's `.windsurfrules` — architecture boundaries, code style, database rules, secrets patterns, and anti-patterns.
+`AGENTS.md` is the **single source of truth** for project rules, shared across all AI coding tools. Claude Code reads `CLAUDE.md` automatically at the start of every session, and because it's a symlink to `AGENTS.md`, the content is always in sync with Windsurf (`.windsurfrules` → symlink) and Copilot (`.github/copilot-instructions.md` → symlink).
 
 ### What's in ours
 
@@ -35,60 +34,61 @@ Claude Code reads this file **automatically at the start of every session**. It 
 
 ### How it compares to other tools
 
-| | Copilot (`.github/copilot-instructions.md`) | Claude Code (`CLAUDE.md`) | Windsurf (`.windsurfrules`) |
-|---|---|---|---|
-| **Location** | `.github/copilot-instructions.md` | `CLAUDE.md` at repo root | `.windsurfrules` at repo root |
-| **Format** | Markdown, free-form | Markdown, free-form | Markdown, free-form |
-| **Loaded** | Automatically every chat interaction | Automatically every session | Automatically every conversation |
-| **Scope** | Per-repository | Per-project (also supports `~/.claude/CLAUDE.md` for global) | Per-workspace |
-| **Purpose** | Identical — teach the AI your conventions |
+All tools read the same `AGENTS.md` content via symlinks:
 
-**Note:** Claude Code supports `~/.claude/CLAUDE.md` for global user-level rules. Windsurf provides **Cascade Memories** — persistent context stored in a database that carries across all projects and conversations automatically. GitHub Copilot has no persistent memory beyond the instructions file.
+| Tool | Symlink | Loaded |
+|---|---|---|
+| Claude Code | `CLAUDE.md` → `AGENTS.md` | Every session |
+| Windsurf | `.windsurfrules` → `AGENTS.md` | Every conversation |
+| Copilot | `.github/copilot-instructions.md` → `AGENTS.md` | Every chat interaction |
 
-### When to edit `CLAUDE.md`
+### When to edit `AGENTS.md`
 
 - You add a new architectural pattern or convention
 - You add a new package, service, or integration
 - You want to prevent Claude from making a common mistake
 - You change tooling (e.g., switch from Ruff to something else)
 
-> **Important:** When editing `CLAUDE.md`, also update `.windsurfrules` and `.github/copilot-instructions.md` to keep them in sync (and vice versa). The content should be identical except for tool-specific headers.
+> **Note:** Edit `AGENTS.md` directly — never replace the symlinks with separate files.
 
 ---
 
-## 2. Custom Slash Commands — Reusable Task Playbooks
+## 2. Skills as Commands — Reusable Task Playbooks
 
-**Directory:** `.claude/commands/`
+**Directory:** `.agents/skills/`
 
-Custom slash commands are step-by-step instructions that Claude Code follows when you invoke them with `/project:command-name`. They're the equivalent of Windsurf workflows and Copilot prompt files.
+In Claude Code, skills serve as both auto-discovered capabilities **and** explicit slash commands. Each skill in `.agents/skills/<name>/SKILL.md` is invocable as `/name`. This replaced the older `.claude/commands/` approach.
 
-### Available Commands
+### Available Skills
 
-| Command | File | Purpose |
+| Command | Skill | Purpose |
 |---|---|---|
-| `/project:new-api-endpoint` | `.claude/commands/new-api-endpoint.md` | Scaffold a new FastAPI route with schemas, auth, tests |
-| `/project:new-connector` | `.claude/commands/new-connector.md` | Add a new external integration (Slack, OneDrive, etc.) |
-| `/project:release` | `.claude/commands/release.md` | Prepare a release: version bump, changelog, release notes |
-| `/project:db-migration` | `.claude/commands/db-migration.md` | Generate and apply an Alembic migration |
+| `/new-api-endpoint` | `.agents/skills/new-api-endpoint/SKILL.md` | Scaffold a new FastAPI route with schemas, auth, tests |
+| `/new-connector` | `.agents/skills/new-connector/SKILL.md` | Add a new external integration (Slack, OneDrive, etc.) |
+| `/release` | `.agents/skills/release/SKILL.md` | Prepare a release: version bump, changelog, release notes |
+| `/db-migration` | `.agents/skills/db-migration/SKILL.md` | Generate and apply an Alembic migration |
 
 ### How to use
 
-Type the command in Claude Code:
+Type the skill name as a slash command in Claude Code:
 
 ```
-/project:new-api-endpoint
+/db-migration
 ```
 
-Claude will read the command file and follow the steps interactively — asking you questions, writing code, and running commands.
+Claude will read the `SKILL.md` and follow the steps interactively — asking you questions, writing code, and running commands. Claude also auto-discovers skills based on their `description` frontmatter.
 
-### Command format
+### Skill format
 
-Each command is a Markdown file in `.claude/commands/`:
+Each skill is a `SKILL.md` file with YAML frontmatter:
 
 ```markdown
-# Title
+---
+name: my-skill
+description: What this skill does and when to use it.
+---
 
-Description of what this command does.
+# Title
 
 ## Steps
 
@@ -97,49 +97,11 @@ Description of what this command does.
 ...
 ```
 
-Unlike Windsurf workflows, Claude Code commands do not use YAML frontmatter. The filename becomes the command name.
+Skills support additional frontmatter fields like `context: fork` (run in subagent), `disable-model-invocation: true` (user-invoked only), and `allowed-tools`.
 
 ---
 
-## 3. Skills — Reusable Capability Bundles
-
-**Skills** are richer than prompt files / workflows / custom commands: each Skill is a folder containing a `SKILL.md` (YAML frontmatter + instructions) plus optional scripts, templates, and reference assets. Unlike prompts/workflows/commands (which you invoke explicitly), Skills are **auto-discovered** by the AI when a task matches the Skill's `description`.
-
-All three tools implement the same open [**Agent Skills** standard](https://agentskills.io), so a `SKILL.md` bundle authored for one tool is portable across the others.
-
-### How Skills compare across tools
-
-| | Copilot | Claude Code | Windsurf Cascade |
-|---|---|---|---|
-| **Workspace path** | `.github/skills/<name>/SKILL.md` | `.claude/skills/<name>/SKILL.md` | `.windsurf/skills/<name>/SKILL.md` |
-| **Global path** | `~/.copilot/skills/<name>/SKILL.md` | `~/.claude/skills/<name>/SKILL.md` | `~/.codeium/windsurf/skills/<name>/SKILL.md` |
-| **Cross-agent path** | `.agents/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| **Invocation** | Auto-discovered from `description` | Auto-discovered from `description` | Auto-discovered from `description` |
-| **Managed via** | `/skills` in chat or `chat.agentSkillsLocations` setting | Built-in (project/personal dirs) | Built-in (project/personal dirs); also reads `.claude/skills/` when enabled |
-
-### Skill directory structure
-
-```
-<skills-dir>/<skill-name>/
-  SKILL.md                    # Required — main instructions (YAML frontmatter + body)
-  templates/                  # Optional — file templates
-  examples/                   # Optional — example outputs
-  scripts/                    # Optional — scripts the agent can execute
-  reference.md                # Optional — detailed reference documentation
-```
-
-### Skills vs Prompts / Workflows / Commands
-
-| Use a... | When... |
-|---|---|
-| **Prompt / Workflow / Command** | You have a specific multi-step task you want to invoke explicitly (e.g., `/new-api-endpoint`) |
-| **Skill** | You want the AI to auto-apply a reusable capability (with templates, examples, or scripts) whenever the task matches |
-
-> **Note:** This project currently uses prompts/workflows/commands for its task playbooks. Skills can be added as needed for more complex capabilities — and because they follow the open standard, a single `SKILL.md` bundle works across Copilot, Claude Code, and Windsurf.
-
----
-
-## 4. Commands vs Makefile — What's the Difference?
+## 3. Skills vs Makefile — What's the Difference?
 
 ### Makefile = deterministic shell commands
 
@@ -178,45 +140,45 @@ They complement each other — custom commands often **call** Make targets as pa
 
 ---
 
-## 5. Creating New Commands
+## 4. Creating New Skills
 
-To add a new custom command:
+To add a new skill:
 
-1. Create a file: `.claude/commands/<command-name>.md`
-2. Write a title, description, and numbered steps for Claude to follow
-3. Use the command: `/project:<command-name>`
+1. Create a directory: `.agents/skills/<skill-name>/`
+2. Write a `SKILL.md` with YAML frontmatter (`name`, `description`) and numbered steps
+3. Use the skill: `/<skill-name>` in Claude Code
 
-### Tips for good commands
+### Tips for good skills
 
 - **Be specific** about file paths, patterns to follow, and conventions
 - **Reference existing files** as examples (e.g., "follow the pattern in `src/api/routes/documents.py`")
 - **Include verification steps** (lint, test, build) at the end
 - **Don't duplicate Makefile** — if a step is just a shell command, tell Claude to run the Make target instead
+- Add optional `templates/`, `references/`, or `scripts/` subdirectories for supporting files
 
 ### Also update the other tools
 
-When adding a new command, create the matching files for the other AI assistants:
-- Windsurf workflow: `.windsurf/workflows/<command-name>.md` (uses YAML frontmatter)
-- Copilot prompt: `.github/copilot/prompts/<command-name>.prompt.md` (uses YAML frontmatter with `mode: agent`)
+When adding a new skill, create the matching files for the other AI assistants:
+- Windsurf workflow: `.windsurf/workflows/<skill-name>.md` (uses YAML frontmatter)
+- Copilot prompt: `.github/copilot/prompts/<skill-name>.prompt.md` (uses YAML frontmatter with `mode: agent`)
 
 The step content should be identical; only the file format and location differ.
+
+> **Note:** For project rules, no syncing is needed — `CLAUDE.md` is a symlink to `AGENTS.md`.
 
 ---
 
 ## Summary
 
 ```
-CLAUDE.md                               # Always-on project memory (like .windsurfrules)
-.claude/
-  commands/                             # Custom slash commands (task playbooks)
-    new-api-endpoint.md                  # /project:new-api-endpoint
-    new-connector.md                     # /project:new-connector
-    release.md                           # /project:release
-    db-migration.md                      # /project:db-migration
-  skills/                               # Skills (capability bundles with SKILL.md)
-    (project-specific skills go here)
+AGENTS.md                               # Single source of truth for project rules
+CLAUDE.md                               # symlink → AGENTS.md
+.agents/skills/                         # Agent Skills (cross-agent, auto-discovered + /slash-commands)
+  db-migration/SKILL.md                  # /db-migration
+  new-api-endpoint/SKILL.md              # /new-api-endpoint
+  new-connector/SKILL.md                 # /new-connector
+  release/SKILL.md                       # /release
 ```
 
-- **`CLAUDE.md`** → What Claude should always know (project memory)
-- **Custom commands** → What Claude should do when asked (task playbooks)
-- **Skills** → What Claude can learn to do (reusable capabilities)
+- **`AGENTS.md`** → What Claude should always know (via `CLAUDE.md` symlink)
+- **Skills** → What Claude should do when asked (`/skill-name`) or auto-discovers

@@ -1,6 +1,9 @@
-# New API Endpoint
+---
+name: new-api-endpoint
+description: Add a new FastAPI API endpoint with route, schemas, tests, and registration. Use when scaffolding a new REST endpoint for the FinAgentX API.
+---
 
-Add a new FastAPI API endpoint with route, schemas, tests, and registration.
+# New API Endpoint
 
 ## Steps
 
