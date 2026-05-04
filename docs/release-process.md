@@ -1,30 +1,31 @@
 # Release Deployment Guide
 
-This guide outlines our standardized release process. It follows a "Release Branch" methodology to ensure that new features are isolated, tested, and synchronized with `main` before reaching Production.
+This guide outlines our standardized release process using a **Release Branch** methodology. It ensures new features are isolated, thoroughly tested, and properly synchronized before reaching Production.
 
 ## TL;DR
-This workflow utilizes a dedicated `release/v*` branch to isolate new features and ensure a stable environment for final testing. Before deployment, `main` is merged into the release branch to resolve any conflicts. Release documentation (`CHANGELOG.md`, `docs/release-notes/RELEASE_NOTES_v*.md`, version bump) is then finalized on the release branch, followed by a code freeze and the creation of a versioned tag. Once the tag is successfully deployed to Stage and Prod, the release branch is merged back into `main` to synchronize the project history.
+- Create a `release/v*` branch from `main`.
+- All features **must** branch from and merge into the `release/v*` branch (→ **QA**).
+- Final sync, documentation, and freeze.
+- Tag push → automatically deploys to **Stage**.
+- Merge release branch to `main` → **automatically** creates GitHub Release + deploys to **Production**.
 
 ---
 
 ## Step 1: Kickoff the Release
-Create a dedicated release branch from the latest `main`.
 
 ```bash
-# Ensure you have the latest main
 git checkout main
 git pull origin main
 
-# Create the release branch (e.g., v1.0.0)
-git checkout -b release/v1.0.0
-
-# Push to origin so the team can fetch it
-git push origin release/v1.0.0
+git checkout -b release/v4.0.0
+git push -u origin release/v4.0.0
 ```
 
 ---
+
 ## Step 2: Active Development
-All features intended for this release must branch off the release branch, not main.
+
+All features for this release must branch from the release/v* branch (not from main).
 
 ```bash
 # Fetch the latest release branch
@@ -36,13 +37,23 @@ git checkout -b feature/new-method
 ```
 
 ---
+
 ## Step 3: Integration (PR to Release)
-Once a feature is complete, create a Pull Request (PR) in GitHub/GitLab to merge the feature/* branch into the release/v* branch.
+
+When a feature is complete:
+
+1. Push your feature branch.
+2. Open a Pull Request targeting release/v4.0.0.
+3. Get review and merge.
 
 > **Note:** Do NOT merge directly into main during this phase.
 
+CI/CD: Every PR merged into release/v* automatically deploys to QA.
+
 ---
+
 ## Step 4: Final Sync with Main
+
 Once all features for this release are merged and testing is complete, we sync with main to resolve any conflicts from hotfixes or other parallel work.
 
 ```bash
@@ -58,7 +69,9 @@ git rebase --continue
 git push --force-with-lease origin release/v1.0.0
 
 ```
+
 ---
+
 ## Step 5: Release Documentation
 
 Before the hard freeze, finalize all release documentation **on the release branch** so the tag is a complete, self-documenting artifact.
@@ -69,6 +82,10 @@ Before the hard freeze, finalize all release documentation **on the release bran
 
 3. **Version bump** — update the application version string (e.g., in `src/api/main.py` or `pyproject.toml`) to match the release version.
 
+   ```bash
+   uv run python scripts/bump_version.py 4.0.0
+   ```
+
 4. **Commit & push:**
    ```bash
    git add CHANGELOG.md docs/release-notes/RELEASE_NOTES_v1.0.0.md
@@ -77,41 +94,86 @@ Before the hard freeze, finalize all release documentation **on the release bran
    ```
 
 ---
+
 ## Step 6: Hard Freeze
+
 1. Technical Freeze: Admin should lock the release/v* branch in repository settings.
 
 2. Policy: No more changes are permitted after the freeze. Any issues found after this point must be addressed in a subsequent release (e.g., v1.0.1 or v2.0.0).
 
 ---
-## Step 7: Tagging
+
+## Step 7: Tagging & Stage Deployment
+
 Create a versioned static tag from the frozen release branch.
+
 ```bash
 git checkout release/v1.0.0
 git tag -a v1.0.0 -m "Release version 1.0.0"
 git push origin v1.0.0
 ```
 
----
-## Step 8: Deployment
-
-The created tag (v1.0.0) is the "Source of Truth" for deployment.
-
-1. Deploy the Tag to the Stage environment for final verification.
-
-2. Upon approval, deploy the Tag to the Production environment.
+This automatically deploys the release to the Stage environment.
 
 ---
-## Step 9: Merge to Main
 
-After a successful Production deployment, merge the release branch back into main to ensure main contains all new features and bug fixes.
+## Step 8: Stage Verification
 
-1. Verify that `CHANGELOG.md` and `docs/release-notes/RELEASE_NOTES_v1.0.0.md` are present on the release branch (they should have been added in Step 5).
+Perform final testing and obtain sign-off on Stage.
 
-2. Create a PR: release/v1.0.0 → main.
+---
 
-3. Once merged, delete the remote release branch to keep the repo clean.
+## Step 9: Merge to Main & Production Release (Automated)
+
+After Stage approval:
+
+1. Create a Pull Request: release/v4.0.0 → main
+2. Merge the PR
+3. Production deployment is fully automatic:
+   - GitHub Action creates and publishes the GitHub Release (v4.0.0)
+   - Production deployment is triggered
+
+Cleanup:
+```bash
+git branch -d release/v4.0.0
+git push origin --delete release/v4.0.0
+```
+
+> **Note:** No manual action is needed on the GitHub Releases page.
+
+---
+
+### CI/CD Trigger Summary
+
+| Trigger                    | Environment | Automatic? | Description                                              |
+|----------------------------|-------------|------------|----------------------------------------------------------|
+| PR merged into `release/v*` | QA         | Yes        | Deploys latest features for continuous testing (happens multiple times) |
+| Tag push (`v*`)            | Stage       | Yes        | Deploys frozen release for final verification (happens once) |
+| Merge `release/v*` → `main`| Production  | Yes        | Creates GitHub Release and deploys to live Production (happens once) |
+
+#### Workflow File Mapping
+
+| Push Event              | Workflow          | Calls CI via `uses:` then… | Environment |
+|-------------------------|-------------------|----------------------------|-------------|
+| PR to `main`/`release/*`| `ci.yml`          | Runs lint, test, docker build | — |
+| Push to `release/v*`    | `release-cd.yml`  | `deploy-qa`                | QA          |
+| Tag push `v*`           | `release-cd.yml`  | `deploy-stage`             | Stage       |
+| Push to `main`          | `release-cd.yml`  | `deploy-prod` + GitHub Release | Production |
+
+---
+
+## Hotfix Process
 
 ```bash
-# Cleanup local branch
-git branch -d release/v1.0.0
+git checkout -b hotfix/v4.0.1 v4.0.0
+# Fix the bug, update changelog & version, then follow Steps 5–9 for v4.0.1
 ```
+
+---
+
+## Key Rules
+
+- Feature branches must start from the active release/v* branch.
+- All feature merges go to the release/v* branch (never to main during release).
+- main always contains released, production-ready code.
+- Tags are immutable — never rewrite history on a released tag.
