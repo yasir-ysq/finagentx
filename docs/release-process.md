@@ -21,7 +21,7 @@ git pull origin main
 git checkout -b release/v1.0.0
 
 # Push to origin so the team can fetch it
-git push origin release/v1.0.0
+git push -u origin release/v1.0.0
 ```
 
 ---
@@ -83,13 +83,10 @@ Before the hard freeze, finalize all release documentation **on the release bran
 
 2. **Create release notes** — copy [`docs/release-notes/TEMPLATE.md`](release-notes/TEMPLATE.md) to `docs/release-notes/RELEASE_NOTES_v1.0.0.md` and fill it in. Refer to previous release notes for style guidance.
 
-3. **Version bump** — update the `version` field in both `pyproject.toml` files to `1.0.0`:
-   - `pyproject.toml`
-   - `src/connectors/pyproject.toml`
+3. **Version bump** — update the application version string (e.g., in `src/api/main.py` or `pyproject.toml`) to match the release version.
 
-   You can update them manually or use the helper script:
    ```bash
-   uv run python scripts/bump_version.py 1.0.0
+   uv run python scripts/bump_version.py 4.0.0
    ```
 
    ```bash
@@ -98,7 +95,7 @@ Before the hard freeze, finalize all release documentation **on the release bran
 
 4. **Commit & push:**
    ```bash
-   git add CHANGELOG.md docs/release-notes/RELEASE_NOTES_v1.0.0.md pyproject.toml src/connectors/pyproject.toml
+   git add CHANGELOG.md docs/release-notes/RELEASE_NOTES_v1.0.0.md
    git commit -m "docs: add v1.0.0 release notes and changelog"
    git push origin release/v1.0.0
    ```
@@ -155,35 +152,21 @@ git push origin --delete release/v4.0.0
 
 ### CI/CD Trigger Summary
 
-| Trigger                    | Environment | Automatic? | Description                                              |
-|----------------------------|-------------|------------|----------------------------------------------------------|
-| PR merged into `release/v*` | QA         | Yes        | Deploys latest features for continuous testing (happens multiple times) |
-| Tag push (`v*`)            | Stage       | Yes        | Deploys frozen release for final verification (happens once) |
-| Merge `release/v*` → `main`| Production  | Yes        | Creates GitHub Release and deploys to live Production (happens once) |
-
-#### Workflow File Mapping
-
-| Push Event              | Workflow          | Calls CI via `uses:` then… | Environment |
-|-------------------------|-------------------|----------------------------|-------------|
-| PR to `main`/`release/*`| `ci.yml`          | Runs lint, test, docker build | — |
-| Push to `release/v*`    | `release-cd.yml`  | `deploy-qa`                | QA          |
-| Tag push `v*`           | `release-cd.yml`  | `deploy-stage`             | Stage       |
-| Push to `main`          | `release-cd.yml`  | `deploy-prod` + GitHub Release | Production |
+| Trigger | Environment | Automatic? |
+|---|---|---|
+| PR merged into `release/v*` | **QA** | Yes |
+| Tag push (`v*`) | **Stage** | Yes |
+| GitHub Release published | **Production** | Yes (triggered from GitHub UI) |
 
 ---
 
-## Hotfix Process
+## Hotfix: Bugs Found on Stage
 
-```bash
-git checkout -b hotfix/v4.0.1 v4.0.0
-# Fix the bug, update changelog & version, then follow Steps 5–9 for v4.0.1
-```
+If a bug is discovered on Stage after the tag has been created, **do not modify the existing tag**. Tags are immutable. Instead, create a patch release:
 
----
-
-## Key Rules
-
-- Feature branches must start from the active release/v* branch.
-- All feature merges go to the release/v* branch (never to main during release).
-- main always contains released, production-ready code.
-- Tags are immutable — never rewrite history on a released tag.
+1. Branch from the tag:
+   ```bash
+   git checkout -b hotfix/v1.0.1 v1.0.0
+   ```
+2. Fix the bug and commit.
+3. Follow Steps 5–10 for the new patch version (`v1.0.1`): update changelog, create release notes, freeze, tag, verify on Stage, merge to `main`, publish GitHub Release.
