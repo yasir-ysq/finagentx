@@ -1,7 +1,7 @@
 # FinAgentX v3.0.0 – OAuth2 / Keycloak Security
 
-> **Date:** 2026-03-14  
-> **Branch merged:** `release/v3.0.0` → `main`  
+> **Date:** 2026-03-14
+> **Branch merged:** `release/v3.0.0` → `main`
 > **Tag:** `v3.0.0`
 
 ---
@@ -108,7 +108,6 @@ make env             # creates .env from .env.example
 make init-secrets    # creates secrets/ from secrets.example/
 # Edit the secret files:
 #   secrets/pg_password.txt
-#   secrets/openai_api_key.txt
 #   secrets/kc_admin_password.txt
 #   secrets/oauth2_client_secret.txt
 #   secrets/oauth2_cookie_secret.txt

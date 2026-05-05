@@ -100,8 +100,7 @@ def reset(yes: bool, confirm: str | None, no_prompt: bool) -> None:
 
     if confirm != db_name:
         print(
-            "ERROR: Missing/incorrect confirmation. "
-            f"Pass --confirm {db_name} to proceed."
+            f"ERROR: Missing/incorrect confirmation. Pass --confirm {db_name} to proceed."
         )
         sys.exit(1)
 
@@ -120,9 +119,7 @@ def reset(yes: bool, confirm: str | None, no_prompt: bool) -> None:
         print("THIS ACTION CANNOT BE UNDONE.")
         print("!" * 60 + "\n")
 
-        typed = input(
-            f"Enter the database name '{db_name}' again to confirm: "
-        ).strip()
+        typed = input(f"Enter the database name '{db_name}' again to confirm: ").strip()
         if typed != db_name:
             print("ERROR: Confirmation did not match. Aborting.")
             sys.exit(1)

@@ -1,10 +1,10 @@
-"""OAuth2 / JWT token validation for FinAgentX APIs.
+"""OAuth2 / JWT token validation for FinAgentX APIs (defense-in-depth).
 
-Defense-in-depth: Traefik + OAuth2 Proxy already validate the token at
+OAuth2 Proxy validates tokens at the reverse-proxy layer, but we re-check at
 the edge.  This module re-validates the JWT inside FastAPI so the API is
 secure even if accessed directly (bypassing the proxy).
 
-When ``OAUTH2_ENABLED`` is ``false`` (local dev without Keycloak), the
+When ``OAUTH2_ENABLED`` is ``false`` (development mode without Keycloak), the
 dependency is a no-op that returns a stub payload.
 """
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -57,12 +57,12 @@ async def _fetch_jwks() -> dict[str, Any]:
             resp.raise_for_status()
             _jwks_cache = resp.json()
             return _jwks_cache
-    except Exception:
+    except Exception as exc:
         logger.exception("Failed to fetch JWKS from %s", uri)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Identity provider unavailable",
-        )
+        ) from exc
 
 
 def clear_jwks_cache() -> None:
@@ -74,6 +74,7 @@ def clear_jwks_cache() -> None:
 # ---------------------------------------------------------------------------
 # JWT decode
 # ---------------------------------------------------------------------------
+
 
 def _decode_jwt_unverified(token: str) -> tuple[dict, dict]:
     """Decode header + payload WITHOUT signature verification.
@@ -103,15 +104,13 @@ def _validate_claims(payload: dict) -> None:
     """Validate standard JWT claims."""
     # Expiry
     exp = payload.get("exp")
-    if exp is not None:
-        if datetime.fromtimestamp(exp, tz=timezone.utc) < datetime.now(tz=timezone.utc):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token has expired",
-            )
+    if exp is not None and datetime.fromtimestamp(exp, tz=UTC) < datetime.now(tz=UTC):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has expired",
+        )
 
     # Issuer
-    expected_issuer = _get_issuer()
     iss = payload.get("iss", "")
     # Accept both internal (http://keycloak:8080) and external issuer URLs
     if not iss.endswith(f"/realms/{settings.keycloak_realm}"):
@@ -125,8 +124,9 @@ def _validate_claims(payload: dict) -> None:
 # FastAPI dependency
 # ---------------------------------------------------------------------------
 
+
 async def require_oauth2_token(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),  # noqa: B008
 ) -> dict[str, Any]:
     """FastAPI dependency that validates the Bearer token.
 
@@ -147,12 +147,12 @@ async def require_oauth2_token(
     token = credentials.credentials
     try:
         _header, payload = _decode_jwt_unverified(token)
-    except Exception:
+    except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token format",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from exc
 
     _validate_claims(payload)
     return payload

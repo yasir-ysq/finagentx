@@ -16,9 +16,9 @@
       "name": "FinAgentX API Client",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "change-me-in-production",
+      "secret": "RVXDFVBTIPwOq5bNRITOCrU1osviUz0K",
       "serviceAccountsEnabled": true,
-      "standardFlowEnabled": false,               
+      "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "publicClient": false,
       "protocol": "openid-connect",
@@ -56,7 +56,7 @@
   ],
   "scopeMappings": [
     {
-      "client": "finagentx-api",
+      "client": "finagentx-api-client",
       "roles": ["api-access"]
     }
   ]

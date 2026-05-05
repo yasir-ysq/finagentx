@@ -9,8 +9,8 @@ Udemy - Ed Donner - AI Engineer Agentic Track: The Complete Agent & MCP Course
 Master AI Agents in 30 days: build 8 real-world projects with OpenAI Agents SDK, CrewAI, LangGraph, AutoGen and MCP
 
 #2
-How about I make my own personal financial assistant? so I can have a model trained/fine tuned on my oersonal financial data. 
+How about I make my own personal financial assistant? so I can have a model trained/fine tuned on my oersonal financial data.
 For start I can as it questions related to my personal expenses.
-I would add monthly bank statements, paystubs, all financials. 
-Model/Solution will be trained on top of my data. So I coukd directly ask questions related to my expenses. 
+I would add monthly bank statements, paystubs, all financials.
+Model/Solution will be trained on top of my data. So I coukd directly ask questions related to my expenses.
 Later I cuoiuld add layer like create agents etc... that could do somethings, what? I am not sure to start with.

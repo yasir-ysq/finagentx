@@ -1,0 +1,76 @@
+# .github/workflows/release-cd.yml
+# ──────────────────────────────────────────────────────────
+# Release CD – QA, Stage & Production Deployments
+#
+# Calls ci.yml (reusable workflow) first, then deploys:
+#   • push to release/v*   → CI → deploy-qa   (QA)
+#   • tag push v*          → CI → deploy-stage (Stage)
+#   • push to main         → CI → deploy-prod  (Production + GitHub Release)
+#
+# Deployment steps are currently placeholders.
+# Replace the echo commands with real cloud deployment steps when ready.
+# ──────────────────────────────────────────────────────────
+
+name: Release CD
+
+on:
+  push:
+    branches:
+      - 'release/v*'    # → QA (continuous testing)
+      - main            # → Production deployment
+    tags:
+      - 'v*'            # → Stage (frozen release) + GitHub Release
+
+jobs:
+  # Re-run (or depend on) the CI from above
+  ci:
+    uses: ./.github/workflows/ci.yml   # reusable workflow
+    secrets: inherit
+
+  deploy-qa:
+    needs: ci
+    if: startsWith(github.ref, 'refs/heads/release/v')
+    environment:
+      name: QA
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: write
+    steps:
+      - run: echo "🚀 Deploying latest features to QA (placeholder for now)"
+
+  deploy-stage:
+    needs: ci
+    if: startsWith(github.ref, 'refs/tags/v')
+    environment:
+      name: Stage
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: write
+    steps:
+      - run: echo "📦 Deploying frozen release to Stage (placeholder for now)"
+
+  deploy-prod:
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: Production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      deployments: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # need full history to find the tag
+
+      - name: Resolve release tag
+        id: tag
+        run: echo "version=$(git describe --tags --abbrev=0)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.version }}
+          generate_release_notes: true
+
+      - run: echo "🌍 Deploying to Production (placeholder for now)"

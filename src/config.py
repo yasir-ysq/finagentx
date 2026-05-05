@@ -8,12 +8,15 @@ from typing import Literal
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from shared import build_database_url, resolve_password_from_file
+
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 # ---------------------------------------------------------------------------
 # Secret-file helper (Docker secrets / cloud secret-manager convention)
 # ---------------------------------------------------------------------------
+
 
 def read_secret(env_var: str, default: str = "") -> str:
     """Read a secret value, checking ``{env_var}_FILE`` first.
@@ -25,8 +28,8 @@ def read_secret(env_var: str, default: str = "") -> str:
       3. If neither is set, return *default*.
 
     This follows the convention used by the official Docker images (e.g.
-    ``POSTGRES_PASSWORD_FILE``) and works identically in local dev, Docker
-    Compose, and cloud-managed secret mounts.
+    ``POSTGRES_PASSWORD_FILE``) and works identically in Docker Compose
+    and cloud-managed secret mounts.
     """
     file_path = os.getenv(f"{env_var}_FILE")
     if file_path:
@@ -62,7 +65,6 @@ class Settings(BaseSettings):
 
     # Secret-file paths (set by Docker Compose secrets or cloud mounts)
     app_db_password_file: str | None = None
-    openai_api_key_file: str | None = None
 
     # --- Storage ---------------------------------------------------
     storage_backend: Literal["local", "s3", "gcs", "azure"] = "local"
@@ -94,8 +96,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["openai", "huggingface", "ollama"] = "ollama"
     llm_model: str = "llama3"
     llm_temperature: float = 0.0
-    ollama_base_url: str = "http://host.docker.internal:11434"
-    openai_api_key: str = ""
+    ollama_base_url: str = "http://ollama:11434"
 
     # -----------------------------------------------------------------
     # Resolve *_FILE secrets after all fields are populated
@@ -103,23 +104,23 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _resolve_file_secrets(self) -> "Settings":
         """Read secrets from ``*_FILE`` paths when set (Docker secrets)."""
-        _file_fields = {
-            "app_db_password": "app_db_password_file",
-            "openai_api_key": "openai_api_key_file",
-        }
-        for value_field, file_field in _file_fields.items():
-            file_path = getattr(self, file_field, None)
-            if file_path and Path(file_path).is_file():
-                secret = Path(file_path).read_text().strip()
-                object.__setattr__(self, value_field, secret)
+        self.app_db_password = resolve_password_from_file(
+            self.app_db_password, self.app_db_password_file
+        )
         return self
 
     @cached_property
     def effective_database_url(self) -> str:
-        """Return DATABASE_URL if set in env/.env, otherwise create and return one using related vars  (PG_* and APP_DB_* vars)."""
+        """Return DATABASE_URL if set, else build from PG_*/APP_DB_* vars."""
         if self.database_url:
             return self.database_url
-        return f"postgresql://{self.app_db_user}:{self.app_db_password}@{self.pg_host}:{self.pg_port}/finagentx_{self.finagentx_env}"
+        return build_database_url(
+            user=self.app_db_user,
+            password=self.app_db_password,
+            host=self.pg_host,
+            port=self.pg_port,
+            database=f"finagentx_{self.finagentx_env}",
+        )
 
 
 settings = Settings()

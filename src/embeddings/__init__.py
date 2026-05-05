@@ -1,7 +1,6 @@
-"""Embedding utilities – provides a single factory for the configured provider."""
+"""Embedding utilities - provides a single factory for the configured provider."""
 
 from pathlib import Path
-from typing import Literal
 
 from langchain_core.embeddings import Embeddings
 
@@ -31,8 +30,8 @@ def get_embeddings() -> Embeddings:
     """Return an embedding instance based on EMBEDDING_PROVIDER / EMBEDDING_MODEL.
 
     Set these in your .env:
-        EMBEDDING_PROVIDER=openai        # paid – requires OPENAI_API_KEY
-        EMBEDDING_PROVIDER=huggingface   # free – runs locally
+        EMBEDDING_PROVIDER=openai        # paid - requires OPENAI_API_KEY
+        EMBEDDING_PROVIDER=huggingface   # free - runs locally
 
         EMBEDDING_MODEL=<model_name>     # optional override; sensible default per provider
     """
@@ -62,19 +61,18 @@ def get_llm():
     """Return an LLM instance based on LLM_PROVIDER / LLM_MODEL.
 
     Set these in your .env:
-        LLM_PROVIDER=openai        # paid – requires OPENAI_API_KEY
-        LLM_PROVIDER=huggingface   # free – runs locally or via HF Inference API
-        LLM_PROVIDER=ollama        # free – runs locally via Ollama server
+        LLM_PROVIDER=openai        # paid - requires OPENAI_API_KEY
+        LLM_PROVIDER=huggingface   # free - runs locally or via HF Inference API
+        LLM_PROVIDER=ollama        # free - runs locally via Ollama server
 
         LLM_MODEL=<model_name>     # optional override; sensible default per provider
         LLM_TEMPERATURE=0.0        # optional; controls randomness (0-1)
-        OLLAMA_BASE_URL=http://host.docker.internal:11434  # only for ollama provider
+        OLLAMA_BASE_URL=http://ollama:11434  # only for ollama provider
     """
     provider = settings.llm_provider.lower()
     if provider not in SUPPORTED_LLM_PROVIDERS:
         raise ValueError(
-            f"Unknown LLM_PROVIDER='{provider}'. "
-            f"Supported values: {SUPPORTED_LLM_PROVIDERS}."
+            f"Unknown LLM_PROVIDER='{provider}'. Supported values: {SUPPORTED_LLM_PROVIDERS}."
         )
 
     model = settings.llm_model or _LLM_DEFAULTS[provider]
@@ -89,7 +87,9 @@ def get_llm():
     if provider == "huggingface":
         from langchain_huggingface import HuggingFacePipeline
 
-        logger.debug("Using HuggingFace LLM (model=%s, temperature=%s)", model, temperature)
+        logger.debug(
+            "Using HuggingFace LLM (model=%s, temperature=%s)", model, temperature
+        )
         return HuggingFacePipeline.from_model_id(
             model_id=model,
             task="text-generation",
@@ -99,7 +99,12 @@ def get_llm():
     # provider == "ollama"
     from langchain_ollama import ChatOllama
 
-    logger.debug("Using Ollama LLM (model=%s, temperature=%s, base_url=%s)", model, temperature, settings.ollama_base_url)
+    logger.debug(
+        "Using Ollama LLM (model=%s, temperature=%s, base_url=%s)",
+        model,
+        temperature,
+        settings.ollama_base_url,
+    )
     return ChatOllama(
         model=model,
         temperature=temperature,

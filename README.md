@@ -18,14 +18,61 @@
 
 ### Prerequisites
 
-- Python 3.10+
-- pip or pipenv
-- OpenAI API key (or other LLM API key)
-- Optional: HuggingFace account for deployment
+- **Docker & Docker Compose** - Required for all services
 
-### Installation
+### Quick Start
 
 ```bash
+# Clone and setup
 git clone git@github.com-personal:yasir-ysq/finagentx.git
-cd FinAgentX
-pip install -r requirements.txt
+cd finagentx
+
+# First-time setup (5-10 min)
+make setup
+# For subsequent starts: make up
+
+# Verify installation
+make status
+# For more detailed service status, run: docker compose ps
+
+# 🎉 All services running!
+```
+
+**What `make setup` does:**
+- Starts all services (API, PostgreSQL, Keycloak, Ollama)
+- Creates database schema
+- Runs database migrations
+- Pulls LLM model
+- Configures environment
+
+**For subsequent starts, use:** `make up`
+
+**Common commands:**
+- `make build` - Build services only (without starting)
+- `make up` - Build and start services (without migrations)
+- `make down` - Stop services (data persists)
+- `make ps` - Check service status
+- `make logs` - View logs
+
+📖 **For detailed setup and troubleshooting**, see our [Developer Onboarding Guide](docs/onboarding.md).
+
+---
+
+## 📚 Documentation
+
+- **[Developer Onboarding Guide](docs/onboarding.md)** - Complete setup and troubleshooting
+- **[Developer Guide](docs/developer.md)** - API usage, testing, and development workflows
+- **[System Architecture](docs/system-architecture.md)** - Overall system design and components
+- **[Data Architecture](docs/data-architecture.md)** - Data models and storage patterns
+- **[Deployment Architecture](docs/deployment-architecture.md)** - Production deployment guide
+- **[Connectors](connectors/README.md)** - External service integration (Google Drive, Calendar)
+- **[AI Coding Assistants](docs/ai-coding-assistants.md)** - Copilot, Windsurf, and Claude Code configuration
+
+### API Reference
+
+| Resource | URL | Port | Description |
+|---|---|---|---|
+| API Documentation | http://localhost:8000/docs | 8000 | Swagger UI docs |
+| OpenAPI Spec | http://localhost:8000/openapi.json | 8000 | JSON API specification |
+
+> **Tip:** You can import `http://localhost:8000/openapi.json` directly into Postman to get a full collection of all API endpoints.

@@ -58,10 +58,10 @@ import psycopg2
 from psycopg2 import sql
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 
-
 # ---------------------------------------------------------------------------
 # Secret-file helper (same convention as Docker / cloud secret mounts)
 # ---------------------------------------------------------------------------
+
 
 def _secret(env_var: str, default: str = "") -> str:
     """Read *env_var* checking ``{env_var}_FILE`` first (Docker secrets)."""
@@ -100,6 +100,7 @@ SCHEMA_NAME = "finagentx"
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _connect_as_superuser(dbname: str = "postgres"):
     """Return an autocommit connection to *dbname* as the PG superuser."""
     conn = psycopg2.connect(
@@ -127,9 +128,10 @@ def _database_exists(cur, dbname: str) -> bool:
 # Main bootstrap logic
 # ---------------------------------------------------------------------------
 
+
 def bootstrap() -> None:
     print(f"{'=' * 60}")
-    print(f"  finagentx DB bootstrap")
+    print("  finagentx DB bootstrap")
     print(f"  env         : {FINAGENTX_ENV}")
     print(f"  database    : {DB_NAME}")
     print(f"  app user    : {APP_DB_USER}")
@@ -169,16 +171,21 @@ def bootstrap() -> None:
     cur.close()
     conn.close()
 
+    print("[DEBUG] About to start schema privilege section...")
+
     # 3. Grant schema privileges (connect to the new database) ------------------
+    print("[DEBUG] Connecting to new database to grant schema privileges...")
     conn = _connect_as_superuser(dbname=DB_NAME)
     cur = conn.cursor()
 
+    print("[DEBUG] Creating finagentx schema...")
     cur.execute(
         sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(
             sql.Identifier(SCHEMA_NAME),
             sql.Identifier(APP_DB_USER),
         )
     )
+    print("[DEBUG] finagentx schema created, setting search_path...")
     cur.execute(
         sql.SQL("ALTER ROLE {} IN DATABASE {} SET search_path = {}, public").format(
             sql.Identifier(APP_DB_USER),
@@ -186,26 +193,68 @@ def bootstrap() -> None:
             sql.Identifier(SCHEMA_NAME),
         )
     )
+    print("[DEBUG] search_path set, granting USAGE and CREATE...")
     cur.execute(
         sql.SQL("GRANT USAGE, CREATE ON SCHEMA {} TO {}").format(
-            sql.Identifier(SCHEMA_NAME),
-            sql.Identifier(APP_DB_USER)
+            sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER)
         )
     )
+    print("[DEBUG] USAGE and CREATE granted, setting default table privileges...")
     cur.execute(
         sql.SQL(
-            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} "
-            "GRANT ALL ON TABLES TO {}"
-        ).format(sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER))
-    )
-    cur.execute(
-        sql.SQL(
-            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} "
-            "GRANT ALL ON SEQUENCES TO {}"
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON TABLES TO {}"
         ).format(sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER))
     )
     print(
-        f"[OK]  Ensured schema '{SCHEMA_NAME}' and granted privileges to '{APP_DB_USER}' on '{DB_NAME}'."
+        "[DEBUG] Default table privileges set, setting default sequence privileges..."
+    )
+    cur.execute(
+        sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON SEQUENCES TO {}"
+        ).format(sql.Identifier(SCHEMA_NAME), sql.Identifier(APP_DB_USER))
+    )
+    print("[DEBUG] finagentx schema setup complete.")
+
+    # Create connectors schema as well
+    connectors_schema = "connectors"
+    print(f"[DEBUG] Creating connectors schema '{connectors_schema}'...")
+    cur.execute(
+        sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(
+            sql.Identifier(connectors_schema),
+            sql.Identifier(APP_DB_USER),
+        )
+    )
+    print("[DEBUG] Connectors schema created, now granting privileges...")
+    cur.execute(
+        sql.SQL("GRANT USAGE, CREATE ON SCHEMA {} TO {}").format(
+            sql.Identifier(connectors_schema), sql.Identifier(APP_DB_USER)
+        )
+    )
+    print(
+        "[DEBUG] Usage and CREATE granted, now setting default privileges for tables..."
+    )
+    cur.execute(
+        sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON TABLES TO {}"
+        ).format(sql.Identifier(connectors_schema), sql.Identifier(APP_DB_USER))
+    )
+    print(
+        "[DEBUG] Default table privileges set, now setting default privileges for sequences..."
+    )
+    cur.execute(
+        sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT ALL ON SEQUENCES TO {}"
+        ).format(sql.Identifier(connectors_schema), sql.Identifier(APP_DB_USER))
+    )
+    print("[DEBUG] Default sequence privileges set for connectors schema")
+
+    print(
+        f"[OK]  Ensured schema '{SCHEMA_NAME}' and granted privileges"
+        f" to '{APP_DB_USER}' on '{DB_NAME}'."
+    )
+    print(
+        f"[OK]  Ensured schema '{connectors_schema}' and granted privileges"
+        f" to '{APP_DB_USER}' on '{DB_NAME}'."
     )
 
     cur.close()
@@ -214,14 +263,14 @@ def bootstrap() -> None:
     # Done ----------------------------------------------------------------------
     print()
     print("Bootstrap complete. Next steps:")
-    print(f"  1. Ensure your .env has the DB connection variables set:")
+    print("  1. Ensure your .env has the DB connection variables set:")
     print(f"       APP_DB_USER={APP_DB_USER}")
-    print(f"       APP_DB_PASSWORD=<password>")
+    print("       APP_DB_PASSWORD=<password>")
     print(f"       PG_HOST={PG_HOST}")
     print(f"       PG_PORT={PG_PORT}")
     print(f"       FINAGENTX_ENV={FINAGENTX_ENV}")
-    print(f"     (DATABASE_URL is computed automatically from these)")
-    print(f"  2. Run Alembic migrations:  make db-migrate")
+    print("     (DATABASE_URL is computed automatically from these)")
+    print("  2. Run Alembic migrations:  make db-migrate")
     print()
 
 

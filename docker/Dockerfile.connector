@@ -1,0 +1,69 @@
+# ============================================================
+# FinAgentX Connectors – Dockerfile
+# ============================================================
+# Lightweight image for running connector sync jobs
+# ============================================================
+
+# --------------- builder stage ---------------
+FROM python:3.13-slim AS builder
+
+# Install uv (fast Python package manager)
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
+WORKDIR /app/connectors
+
+# Copy connector dependency metadata for layer caching
+COPY connectors/pyproject.toml connectors/uv.lock* ./
+
+# Copy connector source files needed for package build
+COPY connectors/base.py connectors/cli.py connectors/config.py connectors/__init__.py connectors/__main__.py ./
+COPY connectors/db/ ./db/
+COPY connectors/google_drive/ ./google_drive/
+COPY connectors/google_calendar/ ./google_calendar/
+
+# Copy shared utilities for connector to use
+COPY shared/ /app/shared/
+
+# Create venv and install connector deps
+RUN uv sync --no-dev --frozen || uv sync --no-dev
+
+# --------------- runtime stage ---------------
+FROM python:3.13-slim AS runtime
+
+# System deps needed at runtime:
+#   - libpq5: psycopg2-binary needs libpq at runtime
+#   - curl: health checks
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libpq5 curl && \
+    rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN groupadd --gid 1000 appuser && \
+    useradd --uid 1000 --gid appuser --create-home appuser
+
+# Working directory is the connectors folder (for alembic.ini)
+WORKDIR /app/connectors
+
+# Copy the virtualenv from the builder
+COPY --from=builder /app/connectors/.venv /app/connectors/.venv
+
+# Copy connector source code
+COPY connectors/ ./
+
+# Copy shared utilities for connector to use
+COPY shared/ /app/shared/
+
+# Create directories for data volumes
+RUN mkdir -p /app/data && \
+    chown -R appuser:appuser /app
+
+# Put the venv on PATH
+ENV PATH="/app/connectors/.venv/bin:$PATH" \
+    PYTHONPATH="/app:/app/connectors" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+USER appuser
+
+# Default: show help (override with specific commands)
+CMD ["python", "-m", "connectors", "--help"]

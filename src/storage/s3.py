@@ -24,9 +24,11 @@ class S3StorageProvider(StorageProvider):
         ``AWS_DEFAULT_REGION`` environment variable / boto3 defaults.
     """
 
-    def __init__(self, bucket: str, prefix: str = "", region: str | None = None) -> None:
+    def __init__(
+        self, bucket: str, prefix: str = "", region: str | None = None
+    ) -> None:
         try:
-            import boto3  # noqa: F811
+            import boto3
         except ImportError as exc:
             raise ImportError(
                 "boto3 is required for S3 storage. Install it with: pip install boto3"
@@ -60,8 +62,10 @@ class S3StorageProvider(StorageProvider):
         try:
             response = self._s3.get_object(Bucket=self._bucket_name, Key=key)
             return response["Body"].read()
-        except self._s3.exceptions.NoSuchKey:
-            raise FileNotFoundError(f"File not found in S3: s3://{self._bucket_name}/{key}")
+        except self._s3.exceptions.NoSuchKey as exc:
+            raise FileNotFoundError(
+                f"File not found in S3: s3://{self._bucket_name}/{key}"
+            ) from exc
 
     def delete(self, filename: str) -> bool:
         key = self._key(filename)

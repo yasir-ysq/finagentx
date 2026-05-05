@@ -6,7 +6,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from langchain_community.vectorstores import FAISS
-
 from src.embeddings import INDEX_PATH, get_embeddings
 
 
@@ -23,7 +22,9 @@ def main():
     for d in ds.values():
         files.setdefault(d.metadata.get("filename", "?"), []).append(d)
 
-    print(f"Vectors: {vs.index.ntotal}  |  Documents: {len(files)}  |  Chunks: {len(ds)}")
+    print(
+        f"Vectors: {vs.index.ntotal}  |  Documents: {len(files)}  |  Chunks: {len(ds)}"
+    )
     print()
 
     for fn, chunks in sorted(files.items()):

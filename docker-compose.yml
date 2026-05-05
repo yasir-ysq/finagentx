@@ -10,6 +10,7 @@
 #   - api         : FastAPI application (uvicorn)
 #   - worker      : Celery worker
 #   - flower      : Celery monitoring UI
+#   - connector   : Connector service for external integrations
 #
 # Secrets are stored in ./secrets/ (gitignored) and mounted at
 # /run/secrets/ inside each container.  Run `make init-secrets`
@@ -17,6 +18,21 @@
 # ============================================================
 
 services:
+  # ── Ollama LLM Server ─────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   # ── PostgreSQL ────────────────────────────────────────────
   postgres:
     image: postgres:18-alpine
@@ -54,17 +70,11 @@ services:
   # ── Keycloak (Identity Provider) ─────────────────────────
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.0
-    # Keycloak doesn't support *_FILE; read the secret file via shell
-    entrypoint: ["/bin/bash", "-c"]
-    command:
-      - |
-        export KC_BOOTSTRAP_ADMIN_PASSWORD=$$(cat /run/secrets/kc_admin_password)
-        exec /opt/keycloak/bin/kc.sh start-dev --import-realm
+    command: ["start-dev", "--import-realm"]
     restart: unless-stopped
     env_file:
       - .env
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER}
       KC_HTTP_PORT: ${KC_HTTP_PORT}
       KC_HEALTH_ENABLED: "true"
     ports:
@@ -72,8 +82,6 @@ services:
     volumes:
       - ./keycloak/finagentx-realm.json:/opt/keycloak/data/import/finagentx-realm.json:ro
       - kcdata:/opt/keycloak/data
-    secrets:
-      - kc_admin_password
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q UP"]
       interval: 10s
@@ -103,27 +111,26 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    # OAuth2-Proxy doesn't support *_FILE; read secrets via shell
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        exec /bin/oauth2-proxy \
-          --http-address=0.0.0.0:4180 \
-          --reverse-proxy=true \
-          --provider=keycloak-oidc \
-          --provider-display-name=Keycloak \
-          --client-id=$${OAUTH2_CLIENT_ID} \
-          --client-secret=$$(cat /run/secrets/oauth2_client_secret) \
-          --oidc-issuer-url=$${KEYCLOAK_URL}/realms/$${KEYCLOAK_REALM} \
-          --redirect-url=$${OAUTH2_REDIRECT_URL} \
-          --skip-jwt-bearer-tokens=true \
-          --extra-jwt-issuers=$${KEYCLOAK_URL}/realms/$${KEYCLOAK_REALM}=$${OAUTH2_CLIENT_ID},$${KEYCLOAK_EXTERNAL_URL}/realms/$${KEYCLOAK_REALM}=$${OAUTH2_CLIENT_ID} \
-          --cookie-secret=$$(cat /run/secrets/oauth2_cookie_secret) \
-          --cookie-secure=false \
-          --email-domain=* \
-          --scope=openid \
-          --skip-provider-button=true \
-          --upstream=static://202
+        export OAUTH2_PROXY_CLIENT_SECRET=$$(cat /run/secrets/oauth2_client_secret | tr -d '\n')
+        export OAUTH2_PROXY_COOKIE_SECRET=$$(cat /run/secrets/oauth2_cookie_secret | tr -d '\n')
+        exec /bin/oauth2-proxy
+    environment:
+      OAUTH2_PROXY_HTTP_ADDRESS: "0.0.0.0:4180"
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_PROVIDER: "keycloak-oidc"
+      OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: "Keycloak"
+      OAUTH2_PROXY_CLIENT_ID: ${OAUTH2_CLIENT_ID}
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}
+      OAUTH2_PROXY_REDIRECT_URL: ${OAUTH2_REDIRECT_URL}
+      OAUTH2_PROXY_SKIP_JWT_BEARER_TOKENS: "true"
+      OAUTH2_PROXY_EXTRA_JWT_ISSUERS: ${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}=${OAUTH2_CLIENT_ID},${KEYCLOAK_EXTERNAL_URL}/realms/${KEYCLOAK_REALM}=${OAUTH2_CLIENT_ID}
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_SCOPE: "openid"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_UPSTREAMS: "static://202"
     expose:
       - "4180"
     secrets:
@@ -141,7 +148,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile.api
     entrypoint: ["/app/entrypoint.sh"]
     command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
     restart: unless-stopped
@@ -154,24 +161,25 @@ services:
       PG_PORT: "5432"
       APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD_FILE: /run/secrets/pg_password
-      OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
+      PG_SUPERUSER_PASSWORD_FILE: /run/secrets/pg_password
       REDIS_URL: ${REDIS_URL}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
-      RUN_MIGRATIONS: "true"
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
       # Keycloak / OAuth2 values are picked up from .env via env_file
     volumes:
       - uploads:/app/data/uploads
       - faiss_index:/app/data/faiss_index
     secrets:
       - pg_password
-      - openai_api_key
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
       keycloak:
+        condition: service_healthy
+      ollama:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -200,7 +208,7 @@ services:
   worker:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile.api
     command: ["celery", "-A", "workers.celery_app", "worker", "--loglevel=info", "--pool=prefork"]
     restart: unless-stopped
     env_file:
@@ -210,7 +218,6 @@ services:
       PG_PORT: "5432"
       APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD_FILE: /run/secrets/pg_password
-      OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
       REDIS_URL: ${REDIS_URL}
       STORAGE_LOCAL_DIR: /app/data/uploads
       FAISS_INDEX_DIR: /app/data/faiss_index
@@ -219,18 +226,19 @@ services:
       - faiss_index:/app/data/faiss_index
     secrets:
       - pg_password
-      - openai_api_key
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      ollama:
         condition: service_healthy
 
   # ── Flower (Celery monitoring) ────────────────────────────
   flower:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile.api
     command: ["celery", "-A", "workers.celery_app", "flower", "--port=5555"]
     restart: unless-stopped
     ports:
@@ -251,18 +259,62 @@ services:
     profiles:
       - flower
 
+  # ── Connector Service ───────────────────────────────────────
+  connector:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.connector
+    env_file:
+      - .env
+      - connectors/.env
+    environment:
+      # Database connection - built from components using secrets
+      CONNECTOR_DATABASE_URL: ""
+      CONNECTOR_PG_HOST: postgres
+      CONNECTOR_PG_PORT: "5432"
+      CONNECTOR_APP_DB_USER: ${APP_DB_USER}
+      CONNECTOR_APP_DB_PASSWORD_FILE: /run/secrets/pg_password
+      CONNECTOR_POSTGRES_DB: ${POSTGRES_DB}
+      # OAuth2 settings - use secret file
+      CONNECTOR_OAUTH2_ENABLED: "true"
+      CONNECTOR_OAUTH2_CLIENT_ID: ${OAUTH2_CLIENT_ID}
+      CONNECTOR_OAUTH2_CLIENT_SECRET_FILE: /run/secrets/oauth2_client_secret
+      # Google OAuth credentials - client secret only (client ID is not secret)
+      CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET_FILE: /run/secrets/google_oauth_client_secret
+      # OAuth callback URL for browser authentication
+      CONNECTOR_OAUTH_CALLBACK_URL: http://localhost:8082
+      # Keycloak URL for connector OAuth2 (Docker service name)
+      CONNECTOR_KEYCLOAK_URL: ${KEYCLOAK_URL}
+      CONNECTOR_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      # Index endpoint - use Docker service name 'api' instead of localhost
+      CONNECTOR_INDEX_ENDPOINT: http://api:8000
+    ports:
+      - "${CONNECTOR_OAUTH_PORT_PUBLISH:-8082}:8080"  # OAuth callback port
+    volumes:
+      - connector_data:/app/data
+      - ./connectors/alembic/versions:/app/connectors/alembic/versions
+    secrets:
+      - pg_password
+      - oauth2_client_secret
+      - google_oauth_client_secret
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    profiles:
+      - connector
+
 # ── Secrets (file-based, works locally and in cloud) ───────
 secrets:
   pg_password:
     file: ./secrets/pg_password.txt
-  openai_api_key:
-    file: ./secrets/openai_api_key.txt
-  kc_admin_password:
-    file: ./secrets/kc_admin_password.txt
   oauth2_client_secret:
     file: ./secrets/oauth2_client_secret.txt
   oauth2_cookie_secret:
     file: ./secrets/oauth2_cookie_secret.txt
+  google_oauth_client_secret:
+    file: ./secrets/google_oauth_client_secret.txt
 
 volumes:
   pgdata:
@@ -270,3 +322,5 @@ volumes:
   uploads:
   faiss_index:
   kcdata:
+  connector_data:
+  ollama:

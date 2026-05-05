@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "connectors"
+version = "3.0.0"
+description = "Connectors for FinAgentX to integrate with external services"
+authors = [
+    {name = "FinAgentX Team"},
+]
+dependencies = [
+    "sqlalchemy>=2.0.0",
+    "alembic>=1.12.0",
+    "psycopg2-binary>=2.9.0",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "google-api-python-client>=2.100.0",
+    "google-auth-httplib2>=0.1.0",
+    "google-auth-oauthlib>=1.0.0",
+    "google-cloud-storage>=2.10.0",
+    "httpx>=0.25.0",
+    "click>=8.1.0",
+    "rich>=13.0.0",
+]
+requires-python = ">=3.12"
+
+[project.scripts]
+finagentx-connectors = "cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "."}
+packages = ["db", "google_drive", "google_calendar"]
+py-modules = ["base", "cli", "config", "__init__", "__main__"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]

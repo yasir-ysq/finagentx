@@ -1,7 +1,7 @@
 # FinAgentX v2.0.0 – Full Dockerisation
 
-> **Date:** 2026-03-07  
-> **Branch merged:** `release-v2.0.0` → `main`  
+> **Date:** 2026-03-07
+> **Branch merged:** `release-v2.0.0` → `main`
 > **Tag:** `v2.0.0`
 
 ---
@@ -129,7 +129,7 @@ cd finagentx
 # 2. Create environment and secrets
 make env             # creates .env from .env.example
 make init-secrets    # creates secrets/ from secrets.example/
-# Edit secrets/pg_password.txt and secrets/openai_api_key.txt
+# Edit secrets/pg_password.txt and secrets/oauth2_client_secret.txt
 
 # 3. Start the full stack
 make up
