@@ -1,7 +1,10 @@
 """SQLAlchemy models for document metadata."""
+
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, Text, ForeignKey
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
+
 from db.database import Base
 
 
@@ -16,6 +19,7 @@ class DocumentStatus:
 
 class DocumentMetadata(Base):
     """Stores metadata for documents that have been embedded."""
+
     __tablename__ = "document_metadata"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -37,6 +41,7 @@ class DocumentMetadata(Base):
 
 class DocumentChunk(Base):
     """Stores individual text chunks from documents."""
+
     __tablename__ = "document_chunks"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -48,4 +53,7 @@ class DocumentChunk(Base):
     document = relationship("DocumentMetadata", back_populates="chunks")
 
     def __repr__(self):
-        return f"<DocumentChunk(id={self.id}, document_id={self.document_id}, chunk_index={self.chunk_index})>"
+        return (
+            f"<DocumentChunk(id={self.id}, document_id={self.document_id}, "
+            f"chunk_index={self.chunk_index})>"
+        )

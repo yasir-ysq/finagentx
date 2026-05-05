@@ -35,11 +35,14 @@ async def rag_query(request: RAGQueryRequest):
             answer=answer,
             sources=sources,
         )
-    except FileNotFoundError:
+    except FileNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail="No documents have been indexed yet. Please upload and process at least one document before querying.",
-        )
-    except Exception:
+            detail=(
+                "No documents have been indexed yet. "
+                "Please upload and process at least one document before querying."
+            ),
+        ) from exc
+    except Exception as exc:
         logger.exception("RAG query failed for: %s", request.query)
-        raise HTTPException(status_code=500, detail="RAG query failed")
+        raise HTTPException(status_code=500, detail="RAG query failed") from exc

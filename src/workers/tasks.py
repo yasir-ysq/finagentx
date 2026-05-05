@@ -1,23 +1,22 @@
 """
 Celery tasks for file processing and embedding generation.
 """
-import os
+
+from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
+import PyPDF2
 from celery import shared_task
-from datetime import datetime
+from langchain_community.vectorstores import FAISS
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from db.database import SessionLocal
 from db.models import DocumentChunk, DocumentMetadata, DocumentStatus
+from embeddings import INDEX_PATH, get_embeddings
 from file_types import ALLOWED_EXTENSIONS, PLAINTEXT_EXTENSIONS
 from logging_config import get_logger
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.vectorstores import FAISS
-from embeddings import get_embeddings, INDEX_PATH
-from langchain_core.documents import Document
-import PyPDF2
-import pandas as pd
-
 from storage import get_storage
 
 logger = get_logger(__name__)
@@ -62,7 +61,9 @@ def extract_text(file_path: str) -> str:
     raise ValueError(f"Unsupported file type: {ext}")
 
 
-def update_document_status(filename: str, status: str, last_error: str = None, chunk_count: int = None):
+def update_document_status(
+    filename: str, status: str, last_error: str | None = None, chunk_count: int | None = None
+):
     db = SessionLocal()
     try:
         doc = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
@@ -80,7 +81,9 @@ def update_document_status(filename: str, status: str, last_error: str = None, c
 def save_document_chunks(file_path: str, filename: str, split_docs: list[Document]) -> int:
     db = SessionLocal()
     try:
-        doc_metadata = db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        doc_metadata = (
+            db.query(DocumentMetadata).filter(DocumentMetadata.filename == filename).first()
+        )
         if not doc_metadata:
             file_type = Path(file_path).suffix.lower().lstrip(".")
             doc_metadata = DocumentMetadata(
@@ -117,7 +120,9 @@ def delete_documents_from_faiss(filename: str) -> dict:
     if not INDEX_PATH.exists() or not any(INDEX_PATH.iterdir()):
         return {"faiss": "missing_index", "vectors_deleted": 0}
 
-    vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
+    vector_store = FAISS.load_local(
+        str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True
+    )
 
     ids_to_delete: list[str] = []
     try:
@@ -165,7 +170,11 @@ def delete_chunks_from_db(filename: str) -> dict:
             return {"db": "no_match", "chunks_deleted": 0}
 
         doc_ids = [m.id for m in metas]
-        chunks_deleted = db.query(DocumentChunk).filter(DocumentChunk.document_id.in_(doc_ids)).delete(synchronize_session=False)
+        chunks_deleted = (
+            db.query(DocumentChunk)
+            .filter(DocumentChunk.document_id.in_(doc_ids))
+            .delete(synchronize_session=False)
+        )
         db.commit()
         return {"db": "chunks_deleted", "chunks_deleted": int(chunks_deleted)}
     finally:
@@ -180,10 +189,22 @@ def delete_documents_from_db(filename: str) -> dict:
             return {"db": "no_match", "documents_deleted": 0, "chunks_deleted": 0}
 
         doc_ids = [m.id for m in metas]
-        chunks_deleted = db.query(DocumentChunk).filter(DocumentChunk.document_id.in_(doc_ids)).delete(synchronize_session=False)
-        documents_deleted = db.query(DocumentMetadata).filter(DocumentMetadata.id.in_(doc_ids)).delete(synchronize_session=False)
+        chunks_deleted = (
+            db.query(DocumentChunk)
+            .filter(DocumentChunk.document_id.in_(doc_ids))
+            .delete(synchronize_session=False)
+        )
+        documents_deleted = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.id.in_(doc_ids))
+            .delete(synchronize_session=False)
+        )
         db.commit()
-        return {"db": "deleted", "documents_deleted": int(documents_deleted), "chunks_deleted": int(chunks_deleted)}
+        return {
+            "db": "deleted",
+            "documents_deleted": int(documents_deleted),
+            "chunks_deleted": int(chunks_deleted),
+        }
     finally:
         db.close()
 
@@ -219,7 +240,9 @@ def process_file_for_embedding_impl(file_path: str, filename: str) -> dict:
     embeddings = get_embeddings()
 
     if INDEX_PATH.exists() and any(INDEX_PATH.iterdir()):
-        vector_store = FAISS.load_local(str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True)
+        vector_store = FAISS.load_local(
+            str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True
+        )
         vector_store.add_documents(split_docs)
     else:
         vector_store = FAISS.from_documents(split_docs, embeddings)
@@ -239,18 +262,20 @@ def process_file_for_embedding_impl(file_path: str, filename: str) -> dict:
 def process_file_for_embedding(self, file_path: str, filename: str) -> dict:
     """
     Process a file and add it to the FAISS index.
-    
+
     Args:
         file_path: Path to the uploaded file
         filename: Original filename
-        
+
     Returns:
         dict with processing results
     """
     try:
         update_document_status(filename, DocumentStatus.PROCESSING)
         result = process_file_for_embedding_impl(file_path, filename)
-        update_document_status(filename, DocumentStatus.READY, chunk_count=result.get("chunks_added", 0))
+        update_document_status(
+            filename, DocumentStatus.READY, chunk_count=result.get("chunks_added", 0)
+        )
         return result
 
     except Exception as exc:
@@ -289,7 +314,9 @@ def replace_document(self, file_path: str, filename: str) -> dict:
         faiss_result = delete_documents_from_faiss(filename)
         delete_chunks_from_db(filename)
         process_result = process_file_for_embedding_impl(file_path, filename)
-        update_document_status(filename, DocumentStatus.READY, chunk_count=process_result.get("chunks_added", 0))
+        update_document_status(
+            filename, DocumentStatus.READY, chunk_count=process_result.get("chunks_added", 0)
+        )
 
         return {
             "status": "success",

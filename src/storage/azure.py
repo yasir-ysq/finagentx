@@ -29,7 +29,7 @@ class AzureBlobStorageProvider(StorageProvider):
 
     def __init__(self, connection_string: str, container: str, prefix: str = "") -> None:
         try:
-            from azure.storage.blob import BlobServiceClient  # noqa: F811
+            from azure.storage.blob import BlobServiceClient
         except ImportError as exc:
             raise ImportError(
                 "azure-storage-blob is required for Azure storage. "

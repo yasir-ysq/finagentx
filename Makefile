@@ -1,7 +1,8 @@
 .PHONY: help install init-secrets env \
        build up up-flower down logs ps clean shell restart \
        db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp \
-       inspect-index token
+       inspect-index token \
+       lint format check pre-commit-install
 
 # ── Docker Compose shorthand helper ─────────────────────────────
 SHELL := /bin/bash
@@ -42,6 +43,12 @@ help:
 	@echo ""
 	@echo "OAuth2 / Keycloak"
 	@echo "  token          Get an access token from Keycloak (client credentials)"
+	@echo ""
+	@echo "Code Quality (runs locally, not in Docker)"
+	@echo "  lint              Run ruff linter (with auto-fix)"
+	@echo "  format            Run ruff formatter"
+	@echo "  check             Run all pre-commit hooks on all files"
+	@echo "  pre-commit-install  Install git pre-commit & pre-push hooks"
 
 # ── Setup ─────────────────────────────────────────────────
 install:
@@ -121,6 +128,21 @@ db-stamp:
 # ── Utilities ─────────────────────────────────────────────
 inspect-index:
 	$(RUN) python scripts/inspect_index.py
+
+# ── Code Quality (local, not Docker) ─────────────────────
+lint:
+	uv run ruff check --fix src/ scripts/ tests/
+
+format:
+	uv run ruff format src/ scripts/ tests/
+
+check:
+	uv run pre-commit run --all-files
+
+pre-commit-install:
+	uv run pre-commit install --install-hooks
+	uv run pre-commit install --hook-type pre-push
+	@echo "✓ pre-commit and pre-push hooks installed"
 
 # ── OAuth2 / Keycloak ─────────────────────────────────
 # Fetch an access token using the client-credentials grant.

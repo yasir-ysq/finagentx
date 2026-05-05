@@ -1,7 +1,7 @@
 # FinAgentX v1.0.0 – <Short Title>
 
-> **Date:** YYYY-MM-DD  
-> **Branch merged:** `release/v1.0.0` → `main`  
+> **Date:** YYYY-MM-DD
+> **Branch merged:** `release/v1.0.0` → `main`
 > **Tag:** `v1.0.0`
 
 ---

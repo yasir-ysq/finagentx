@@ -1,7 +1,7 @@
 # FinAgentX v3.0.0 – OAuth2 / Keycloak Security
 
-> **Date:** 2026-03-14  
-> **Branch merged:** `release/v3.0.0` → `main`  
+> **Date:** 2026-03-14
+> **Branch merged:** `release/v3.0.0` → `main`
 > **Tag:** `v3.0.0`
 
 ---

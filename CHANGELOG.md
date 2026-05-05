@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.0.0] – 2026-03-07
 
-> **OAuth2 / Keycloak release.**  
+> **OAuth2 / Keycloak release.**
 > All API endpoints are now secured with OAuth2 Bearer tokens.  Keycloak provides
 > identity / token issuance, Traefik acts as the reverse proxy, and OAuth2 Proxy
 > validates tokens via forward-auth middleware.  FastAPI also validates JWT claims
@@ -58,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.0.0] – 2026-03-07
 
-> **Full Dockerisation release.**  
+> **Full Dockerisation release.**
 > The entire stack (FastAPI, Celery worker, PostgreSQL, Redis, Flower) now runs in Docker
 > containers via Docker Compose. Secrets are file-based (Docker secrets), health checks are
 > wired throughout, and the Makefile has been rewritten for a Docker-native workflow.
@@ -114,7 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.0.0] – 2026-03-01
 
-> **Safe-point release.**  
+> **Safe-point release.**
 > Full local stack running end-to-end **without Docker**. Runs on macOS/Linux with Postgres and Redis
 > installed natively (e.g. via Homebrew). This release marks the completion of the core
 > infrastructure before larger architectural changes begin.
