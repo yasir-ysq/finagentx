@@ -313,6 +313,10 @@ def process_file_for_embedding(self, file_path: str, filename: str) -> dict:
         )
         if self.request.retries >= self.max_retries:
             update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
+        else:
+            update_document_status(
+                filename, DocumentStatus.PROCESSING, last_error=str(exc)
+            )
         self.retry(exc=exc)
 
 
@@ -334,6 +338,10 @@ def delete_by_filename(self, filename: str) -> dict:
         logger.exception("delete_task_error: %s (retry %d)", exc, self.request.retries)
         if self.request.retries >= self.max_retries:
             update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
+        else:
+            update_document_status(
+                filename, DocumentStatus.DELETING, last_error=str(exc)
+            )
         self.retry(exc=exc)
 
 
@@ -362,4 +370,8 @@ def replace_document(self, file_path: str, filename: str) -> dict:
         logger.exception("replace_task_error: %s (retry %d)", exc, self.request.retries)
         if self.request.retries >= self.max_retries:
             update_document_status(filename, DocumentStatus.FAILED, last_error=str(exc))
+        else:
+            update_document_status(
+                filename, DocumentStatus.REPLACING, last_error=str(exc)
+            )
         self.retry(exc=exc)

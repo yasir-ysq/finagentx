@@ -215,7 +215,7 @@ connector-sync-calendar:
 -include .env
 export
 token:
-	curl -s -X POST "$(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token" \
+	@curl -s -X POST "$(KEYCLOAK_EXTERNAL_URL)/realms/$(KEYCLOAK_REALM)/protocol/openid-connect/token" \
 		-d "grant_type=client_credentials" \
 		-d "client_id=$(OAUTH2_CLIENT_ID)" \
 		-d "client_secret=$$(cat secrets/oauth2_client_secret.txt)" | python3 -m json.tool

@@ -61,6 +61,8 @@ curl -s http://localhost:8000/api/v1/documents/notes.txt/status \
 
 Wait until `status` is `ready`. Processing time depends on file size.
 
+> **Troubleshooting:** If `status` stays `processing` for more than a minute, check the `last_error` field in the response — it will contain the error message from the most recent attempt. The worker retries up to 3 times (60 s apart) before marking the document as `failed`. Common causes: Ollama not running, Redis broker unreachable, or file-read errors.
+
 ---
 
 ## 4. Search Documents (Vector Similarity)
