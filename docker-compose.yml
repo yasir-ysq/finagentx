@@ -44,7 +44,7 @@ services:
     ports:
       - "${PG_PORT_PUBLISH}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     secrets:
       - pg_password
     healthcheck:
