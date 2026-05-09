@@ -13,6 +13,12 @@ class RAGQueryRequest(BaseModel):
         ..., min_length=1, description="The question to ask against your documents"
     )
     k: int = Field(5, ge=1, le=20, description="Number of documents to retrieve")
+    score_threshold: float = Field(
+        0.8,
+        ge=0.0,
+        le=2.0,
+        description="Maximum L2 distance threshold. Lower = more strict filtering",
+    )
 
 
 class RAGQueryResponse(BaseModel):
@@ -24,13 +30,21 @@ class RAGQueryResponse(BaseModel):
 @router.post("/query", response_model=RAGQueryResponse)
 async def rag_query(request: RAGQueryRequest):
     """Run a query through the RAG pipeline: embed → retrieve → LLM answer."""
-    logger.info("RAG query received: %s (k=%d)", request.query, request.k)
+    logger.info(
+        "RAG query received: %s (k=%d, score_threshold=%s)",
+        request.query,
+        request.k,
+        request.score_threshold,
+    )
     try:
         from embeddings.rag_pipeline import run_rag
         from embeddings.retriever import enrich_documents_with_db
 
         answer, source_documents = run_rag(
-            request.query, k=request.k, return_sources=True
+            request.query,
+            k=request.k,
+            return_sources=True,
+            score_threshold=request.score_threshold,
         )
         sources = enrich_documents_with_db(source_documents)
 
