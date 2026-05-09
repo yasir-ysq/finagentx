@@ -42,7 +42,14 @@ def read_secret(env_var: str, default: str = "") -> str:
 class Settings(BaseSettings):
     """Centralised application settings.
 
-    Values are read from environment variables first, then from the .env file.
+    Resolution order (highest to lowest precedence):
+      1. Actual environment variables (e.g. ``export LOG_LEVEL=DEBUG``)
+      2. The ``.env`` file in the project root
+      3. Field defaults in this file (config.py) — e.g. ``log_level: str = "INFO"``
+
+    In other words: an env var always overrides ``.env``, and ``.env`` always
+    overrides a hard-coded default in config.py.
+
     Secrets support the ``*_FILE`` convention: set e.g.
     ``APP_DB_PASSWORD_FILE=/run/secrets/pg_password`` and the value will be
     read from that file automatically (Docker secrets / cloud secret mounts).
