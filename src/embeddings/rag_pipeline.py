@@ -7,7 +7,7 @@ logger = get_logger(__name__)
 
 
 def run_rag(
-    query: str, k: int = 5, return_sources: bool = False, score_threshold: float = 0.8
+    query: str, k: int = 5, return_sources: bool = False, score_threshold: float = 0.5
 ):
     """Run RAG query with threshold-based retrieval filtering."""
     # Retrieve documents with score threshold filtering

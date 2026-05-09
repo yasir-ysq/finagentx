@@ -32,8 +32,13 @@ def get_retriever(k=5):
     return vector_store.as_retriever(search_kwargs={"k": k})
 
 
+def _l2_distance_to_cosine_similarity(l2_distance: float) -> float:
+    """Convert L2 distance between normalized vectors to cosine similarity (0-1)."""
+    return max(0.0, 1.0 - (l2_distance**2) / 2.0)
+
+
 def retrieve_with_source(
-    query: str, k: int = 5, score_threshold: float = 0.8
+    query: str, k: int = 5, score_threshold: float = 0.5
 ) -> list[dict[str, Any]]:
     """
     Retrieve documents from FAISS and fetch corresponding PostgreSQL records.
@@ -42,12 +47,12 @@ def retrieve_with_source(
         - vector_content: The text stored in FAISS
         - db_content: The plain text from PostgreSQL DocumentChunk
         - metadata: Combined metadata (filename, source, document_id, chunk_index)
-        - score: Similarity score from FAISS
+        - score: Cosine similarity score (0-1)
 
     Args:
         query: Search query string
         k: Maximum number of results to return
-        score_threshold: Minimum similarity score (0-1). Results below this are filtered out.
+        score_threshold: Minimum cosine similarity (0-1). Results below this are filtered out.
     """
     _ensure_index_exists()
     embeddings = get_embeddings()
@@ -55,18 +60,15 @@ def retrieve_with_source(
         str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True
     )
 
-    # Use similarity_search_with_score to get scores
+    # FAISS returns L2 distance (lower = more similar). Convert to cosine similarity.
     results = vector_store.similarity_search_with_score(query, k=k)
 
     db = SessionLocal()
     try:
         output = []
-        for doc, score in results:
-            # Filter out results below the similarity threshold
-            # FAISS returns L2 distance, so lower is better. Convert to similarity score.
-            # L2 distance of 0 = perfect match, higher = less similar
-            # We'll use a simple heuristic: if distance > threshold, skip
-            if score > score_threshold:
+        for doc, l2_distance in results:
+            similarity = _l2_distance_to_cosine_similarity(l2_distance)
+            if similarity < score_threshold:
                 continue
             document_id = doc.metadata.get("document_id")
             chunk_index = doc.metadata.get("chunk_index")
@@ -105,7 +107,7 @@ def retrieve_with_source(
                     "vector_content": doc.page_content,
                     "db_content": db_content,
                     "metadata": {**doc.metadata, **(db_metadata or {})},
-                    "score": float(score),
+                    "score": float(similarity),
                 }
             )
 
