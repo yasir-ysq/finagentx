@@ -32,11 +32,6 @@ def get_retriever(k=5):
     return vector_store.as_retriever(search_kwargs={"k": k})
 
 
-def _l2_distance_to_cosine_similarity(l2_distance: float) -> float:
-    """Convert L2 distance between normalized vectors to cosine similarity (0-1)."""
-    return max(0.0, 1.0 - (l2_distance**2) / 2.0)
-
-
 def retrieve_with_source(
     query: str, k: int = 5, score_threshold: float = 0.5
 ) -> list[dict[str, Any]]:
@@ -60,14 +55,12 @@ def retrieve_with_source(
         str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True
     )
 
-    # FAISS returns L2 distance (lower = more similar). Convert to cosine similarity.
-    results = vector_store.similarity_search_with_score(query, k=k)
+    results = vector_store.similarity_search_with_relevance_scores(query, k=k)
 
     db = SessionLocal()
     try:
         output = []
-        for doc, l2_distance in results:
-            similarity = _l2_distance_to_cosine_similarity(l2_distance)
+        for doc, similarity in results:
             if similarity < score_threshold:
                 continue
             document_id = doc.metadata.get("document_id")

@@ -76,6 +76,23 @@ curl -X POST http://localhost:8000/api/v1/documents/search \
 
 Returns matching document chunks ranked by similarity.
 
+### Score Threshold
+
+The search API includes a `score_threshold` parameter (default: 0.5) that filters results based on cosine similarity:
+
+- **Higher scores mean better matches** (range: 0.0 to 1.0)
+- Default threshold of 0.5 provides high-quality, precise results
+- For broader searches, reduce the threshold to 0.1-0.2
+- Use `score_threshold: 0.0` to return all results regardless of similarity
+
+Example with lower threshold:
+```bash
+curl -X POST http://localhost:8000/api/v1/documents/search \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "snowflake", "top_k": 5, "score_threshold": 0.1}'
+```
+
 ---
 
 ## 5. Run a RAG Query (LLM-Powered Answer)
@@ -96,6 +113,23 @@ Response:
     {"filename": "notes.txt", "chunk": "...", "score": 0.87}
   ]
 }
+```
+
+### Score Threshold for RAG
+
+The RAG query endpoint also supports a `score_threshold` parameter (default: 0.8) that filters retrieved documents:
+
+- Uses L2 distance (lower scores mean better matches, opposite of cosine similarity)
+- Default threshold of 0.8 provides high-quality, precise results
+- For broader searches, reduce the threshold to 0.1-0.3
+- Use `score_threshold: 2.0` to return all results regardless of distance
+
+Example with lower threshold:
+```bash
+curl -X POST http://localhost:8000/api/v1/rag/query \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What are the key Snowflake concepts?", "k": 5, "score_threshold": 0.3}'
 ```
 
 ---
