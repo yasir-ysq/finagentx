@@ -1,19 +1,73 @@
 from logging_config import get_logger
+from config import settings
 
 from . import get_llm
 from .retriever import retrieve_with_source
 
 logger = get_logger(__name__)
 
+STRICT_RAG_PROMPT = """Based on the following context, answer the question.
+If the answer is not in the context, say "I don't have relevant information in the documents to answer this question."
+
+Context:
+{context}
+
+Question:
+{query}
+
+Answer:
+"""
+
+HYBRID_RAG_PROMPT = """Use the provided context as the primary source.
+If the answer is not fully available in the context, you may supplement using general knowledge.
+Clearly distinguish inferred or external information.
+
+Context:
+{context}
+
+Question:
+{query}
+
+Answer:
+"""
+
+LLM_ONLY_DIRECT_PROMPT = """Answer the following question using your training knowledge.
+
+Question:
+{query}
+
+Answer:
+"""
+
 
 def run_rag(
-    query: str, k: int = 5, return_sources: bool = False, score_threshold: float = 0.5
+    query: str,
+    k: int = 5,
+    return_sources: bool = False,
+    score_threshold: float = 0.5,
+    rag_prompt_type: str | None = None,
 ):
     """Run RAG query with threshold-based retrieval filtering."""
+    # Per-request override takes precedence over the global setting
+    prompt_type = rag_prompt_type or settings.rag_prompt_type
+    logger.info("Prompt type: %s", prompt_type)
+    logger.info("Query: %s", query)
+
+    # Short-circuit: bypass retrieval and answer directly from LLM training
+    if prompt_type == "llm_only":
+        logger.info("Skipping retrieval (llm_only)")
+        prompt = LLM_ONLY_DIRECT_PROMPT.format(query=query)
+        llm = get_llm()
+        result = llm.invoke(prompt).content
+        return (result, []) if return_sources else result
+
     # Retrieve documents with score threshold filtering
     retrieved_docs = retrieve_with_source(query, k=k, score_threshold=score_threshold)
 
     if not retrieved_docs:
+        logger.info(
+            "No relevant documents found, returning fallback answer. LLM will not be invoked."
+        )
         # No relevant documents found
         if return_sources:
             return (
@@ -31,15 +85,13 @@ def run_rag(
 
     context = "\n\n".join(context_parts)
 
-    # Build prompt
-    prompt = f"""Based on the following context, answer the question. If the answer is not in the context, say "I don't have relevant information in the documents to answer this question."
+    # Select prompt based on configuration
+    if prompt_type == "hybrid":
+        prompt = HYBRID_RAG_PROMPT.format(context=context, query=query)
+    else:
+        prompt = STRICT_RAG_PROMPT.format(context=context, query=query)
 
-Context:
-{context}
-
-Question: {query}
-
-Answer:"""
+    logger.info("RAG prompt: %s", prompt)
 
     # Get LLM response
     llm = get_llm()

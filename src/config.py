@@ -105,6 +105,9 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     ollama_base_url: str = "http://ollama:11434"
 
+    # --- RAG Prompt ------------------------------------------------
+    rag_prompt_type: Literal["strict", "hybrid", "llm_only"] = "strict"
+
     # -----------------------------------------------------------------
     # Resolve *_FILE secrets after all fields are populated
     # -----------------------------------------------------------------

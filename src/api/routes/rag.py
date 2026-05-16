@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -18,6 +20,10 @@ class RAGQueryRequest(BaseModel):
         ge=0.0,
         le=2.0,
         description="Maximum L2 distance threshold. Lower = more strict filtering",
+    )
+    rag_prompt_type: Literal["strict", "hybrid", "llm_only"] | None = Field(
+        None,
+        description="Override the prompt mode for this request. Defaults to the server setting.",
     )
 
 
@@ -45,6 +51,7 @@ async def rag_query(request: RAGQueryRequest):
             k=request.k,
             return_sources=True,
             score_threshold=request.score_threshold,
+            rag_prompt_type=request.rag_prompt_type,
         )
         sources = enrich_documents_with_db(source_documents)
 
