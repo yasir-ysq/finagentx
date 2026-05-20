@@ -11,7 +11,9 @@ This guide outlines our standardized release process using a **Release Branch** 
 
 ---
 
-## Step 1: Kickoff the Release
+## Step 1: Create the Release Branch
+
+Create a new release branch from `main` to begin work on the next version. For example, if `release/v2.0.0` is currently in Production, the next release branch would be `release/v3.0.0`.
 
 ```bash
 git checkout main
@@ -23,32 +25,33 @@ git push -u origin release/vx.y.z
 
 ---
 
-## Step 2: Active Development
+## Step 2: Create Feature Branches from the Release Branch
 
-All features for this release must branch from the release/v* branch (not from main).
+For local development, always create your feature branch from the latest release branch (not from `main`). This keeps release work isolated from ongoing development.
 
 ```bash
-# Fetch the latest release branch
+# Fetch and check out the latest release branch
 git fetch origin
 git checkout release/vx.y.z
+git pull origin release/vx.y.z
 
-# Create your feature branch
+# Create your feature branch from the release branch
 git checkout -b feature/new-method
 ```
 
 ---
 
-## Step 3: Integration (PR to Release)
+## Step 3: Merge Feature Branches into the Release Branch
 
-When a feature is complete:
+When a feature is complete, merge it back into the release branch via Pull Request:
 
 1. Push your feature branch.
-2. Open a Pull Request targeting release/vx.y.z.
+2. Open a Pull Request targeting `release/vx.y.z`.
 3. Get review and merge.
 
-> **Note:** Do NOT merge directly into main during this phase.
+> **Note:** Do NOT merge directly into `main` during this phase.
 
-CI/CD: Every PR merged into release/v* automatically deploys to QA.
+CI/CD: Every PR merged into `release/v*` automatically deploys to QA.
 
 ---
 
@@ -95,11 +98,12 @@ git push origin release/vx.y.z
 
 ---
 
-## Step 6: Hard Freeze
+## Step 6: Lock the Release Branch (Hard Freeze)
 
-1. Technical Freeze: Admin should lock the release/v* branch in repository settings.
+Prevent any further changes to the release branch before tagging.
 
-2. Policy: No more changes are permitted after the freeze. Any issues found after this point must be addressed in a subsequent release (e.g., vx.y.z+1 or vx+1.0.0).
+1. **Technical Freeze:** Admin locks the `release/v*` branch in repository settings.
+2. **Policy:** No more changes are permitted after the freeze. Any issues found after this point must be addressed in a subsequent release (e.g., `vx.y.z+1` or `vx+1.0.0`).
 
 ---
 

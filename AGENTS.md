@@ -67,9 +67,7 @@ FinAgentX is a financial AI agent platform with:
 
 ## Custom Commands & Skills
 - **Agent Skills** follow the open [Agent Skills standard](https://agentskills.io). Skills live in `.agents/skills/<name>/SKILL.md` and are auto-discovered by all major AI coding tools (Claude Code, GitHub Copilot, Windsurf Cascade). No tool-specific duplication needed.
-- Claude Code invokes skills via `/skill-name` (e.g., `/db-migration`). Skills replaced the older `.claude/commands/` approach.
-- **Windsurf Cascade** additionally uses `.windsurf/workflows/` → invoke with `/command-name`.
-- **GitHub Copilot** additionally uses `.github/copilot/prompts/` → invoke with `#prompt-name`.
+- Invoke skills via `/skill-name` (e.g., `/db-migration`, `/release`, `/new-connector`).
 - See `docs/ai-coding-assistants.md` for details.
 
 ## What NOT To Do
