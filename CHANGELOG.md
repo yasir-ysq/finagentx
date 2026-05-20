@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [4.0.0] – 2026-05-20
+
+> **Connectors & External Integrations release.**
+> Introduces the Connectors package — a standalone service for syncing data from
+> external platforms (Google Drive, Google Calendar) into FinAgentX's RAG pipeline.
+> Also adds AI coding assistant tooling and comprehensive project documentation.
+
+### Added
+
+#### Connectors Package (`connectors/`)
+- New standalone Python package with its own `pyproject.toml`, virtual environment, and Alembic migrations.
+- `BaseConnector` abstract class with `sync()` contract and `index_content()` helper to push documents to the API.
+- `ConnectorState` for persisting sync tokens across runs.
+- `SyncManifest` for content deduplication via SHA-256 hashes.
+- `OAuthToken` model for storing per-user OAuth credentials.
+- Click-based CLI (`connectors/cli.py`) with Rich logging and `--debug` flag.
+- Connector-specific Dockerfile (`docker/Dockerfile.connector`) and `--profile connector` in Docker Compose.
+- Separate Alembic migration environment (`connectors/alembic/`) targeting the `connectors` schema.
+- `connectors/Makefile` wrapping Docker Compose commands for the connector service.
+
+#### Google Drive Connector (`connectors/google_drive/`)
+- Full Google Drive sync: list, download, and index files into the RAG pipeline.
+- Supports both Service Account and OAuth (user-based) authentication.
+- Incremental sync via change tokens stored in `ConnectorState`.
+
+#### Google Calendar Connector (`connectors/google_calendar/`)
+- Fetches calendar events and indexes them for RAG queries.
+- Supports both Service Account and OAuth authentication modes.
+- Configurable time window for event retrieval.
+
+#### Google OAuth Setup (`connectors/scripts/google_oauth_setup.py`)
+- Interactive script to configure Google OAuth credentials and obtain refresh tokens.
+
+#### AI Coding Assistant Integration
+- `AGENTS.md` — unified project rules file symlinked to `.github/copilot-instructions.md` and `.windsurfrules`.
+- Agent Skills (`.agents/skills/`) following the open Agent Skills standard: `db-migration`, `new-api-endpoint`, `new-connector`, `release`.
+- GitHub Copilot prompts (`.github/copilot/prompts/`).
+- Comprehensive guides: `docs/ai-coding-assistants.md`, `docs/copilot-guide.md`, `docs/windsurf-guide.md`, `docs/claude-code-guide.md`.
+
+#### Documentation
+- `docs/system-architecture.md` — full system architecture overview.
+- `docs/deployment-architecture.md` — Docker service topology and networking.
+- `docs/data-architecture.md` — data flow from ingestion through RAG.
+- `docs/onboarding.md` — developer onboarding guide.
+- `docs/release-process.md` — Release Branch methodology.
+- `connectors/connector-architecture.md` — connector design patterns.
+- `connectors/connector-template.md` — template for adding new connectors.
+
+#### Scripts & Tooling
+- `scripts/bump_version.py` — bumps version in both `pyproject.toml` files.
+- `scripts/check_version_sync.py` — pre-commit hook to ensure version parity.
+- `pre-commit-config.yaml` with version-sync check.
+
+### Changed
+- Docker Compose now includes `connector` service behind `--profile connector`.
+- Environment variables consolidated: single `.env` / `.env.example` for both root and connectors.
+- Ollama configuration updated for Docker networking (`host.docker.internal`).
+
+### Fixed
+- OAuth token refresh handling in FastAPI auth module.
+- Various documentation corrections and link fixes.
+
+---
+
 ## [3.0.0] – 2026-03-07
 
 > **OAuth2 / Keycloak release.**
@@ -193,7 +257,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+[4.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v4.0.0
 [3.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v3.0.0
 [2.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v2.0.0
 [1.0.0]: https://github.com/yasir-ysq/finagentx/releases/tag/v1.0.0
-[Unreleased]: https://github.com/yasir-ysq/finagentx/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/yasir-ysq/finagentx/compare/v4.0.0...HEAD
