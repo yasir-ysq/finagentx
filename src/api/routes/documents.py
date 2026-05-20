@@ -26,6 +26,12 @@ router = APIRouter()
 class SearchRequest(BaseModel):
     query: str
     top_k: int = Field(default=5, ge=1, le=50)
+    score_threshold: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Minimum cosine similarity (0-1). Higher = more strict filtering",
+    )
 
 
 @router.post("/", status_code=202)
@@ -314,7 +320,9 @@ async def search_documents(request: SearchRequest):
         raise HTTPException(status_code=400, detail="query must be a non-empty string")
 
     try:
-        results = retrieve_with_source(request.query, k=request.top_k)
+        results = retrieve_with_source(
+            request.query, k=request.top_k, score_threshold=request.score_threshold
+        )
     except FileNotFoundError:
         return JSONResponse(
             status_code=200,

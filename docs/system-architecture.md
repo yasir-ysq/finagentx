@@ -1,400 +1,187 @@
-# FinAgentX - Proposed Architecture
+# FinAgentX - System Architecture
 
-> **Status**: Proposed
-> **Version**: 0.1
-> **Last Updated**: March 2026
+> **Last Updated**: May 2026
 
-## Vision
+## Overview
 
-FinAgentX is an **agentic AI application for personal finance**. It ingests financial documents, extracts structured data, and provides intelligent agents that help users manage bills, analyze budgets, and track investments.
+FinAgentX is a **financial AI agent platform**. It ingests documents, builds a FAISS vector index, and exposes RAG-powered agents for personal finance tasks (bills, budgets, investments). External data flows in via connectors (Google Drive, Google Calendar).
 
 ---
 
-## Architecture Overview
-
-### High-Level Flow
+## High-Level Flow
 
 ```mermaid
 flowchart TB
-    subgraph INGESTION["📥 INGESTION LAYER"]
+    subgraph INGESTION["Ingestion"]
         direction LR
-        UPLOAD["📄 File Upload<br/><i>PDFs, images</i>"]
-        EMAIL["📧 Email Import<br/><i>IMAP/Gmail</i>"]
-        BANK["🏦 Bank APIs<br/><i>Plaid</i>"]
-        FUTURE["🔮 Future<br/><i>Brokerage, Crypto</i>"]
+        UPLOAD["File Upload<br/><i>PDF, CSV, TXT, MD</i>"]
+        GDRIVE["Google Drive<br/>Connector"]
+        GCAL["Google Calendar<br/>Connector"]
     end
 
-    subgraph PROCESSOR["⚙️ FINANCE DOCUMENT PROCESSOR"]
+    subgraph PROCESSING["Async Processing (Celery)"]
         direction TB
-        subgraph COMPONENTS["Processing Components"]
-            direction LR
-            CLASSIFIER["🏷️ Document<br/>Classifier"]
-            OCR["👁️ OCR<br/>Engine"]
-            PARSER["📊 Statement<br/>Parser"]
-        end
-        EXTRACTION["🔍 EXTRACTION PIPELINE<br/><i>Transactions • Bills • Investments • Tax Items</i>"]
-        COMPONENTS --> EXTRACTION
+        EXTRACT["Text Extraction<br/><i>PDF, CSV, Excel, plaintext</i>"]
+        CHUNK["Chunking<br/><i>RecursiveCharacterTextSplitter</i>"]
+        EMBED["Embedding<br/><i>HuggingFace / OpenAI</i>"]
+        EXTRACT --> CHUNK --> EMBED
     end
 
-    subgraph STORAGE["💾 STORAGE LAYER"]
+    subgraph STORAGE["Storage"]
         direction LR
-        POSTGRES["🐘 PostgreSQL<br/><i>Structured Data</i><br/>transactions, bills,<br/>accounts, investments"]
-        VECTOR["🧠 Vector Store<br/><i>RAG</i><br/>embeddings,<br/>semantic search"]
+        POSTGRES["PostgreSQL<br/><i>document_metadata<br/>document_chunks</i>"]
+        FAISS["FAISS Index<br/><i>vector search</i>"]
     end
 
-    subgraph AGENTS["🤖 AGENTIC LAYER"]
+    subgraph AGENTS["Agents (RAG)"]
         direction LR
-        BILL["💸 Bill<br/>Reminder"]
-        BUDGET["📈 Budget<br/>Analyzer"]
-        INVEST["📊 Investment<br/>Tracker"]
-        FUTURE_AGENTS["🔮 Future<br/>Agents"]
+        BILL["Bill Reminder"]
+        BUDGET["Budget Analyzer"]
+        INVEST["Investment Tracker"]
+        SPEND["Spending Reporter"]
     end
 
-    subgraph API["🌐 API LAYER (FastAPI + OAuth2)"]
+    subgraph API["FastAPI + OAuth2"]
         direction LR
-        ENDPOINTS["/api/v1/documents<br/>/api/v1/transactions<br/>/api/v1/bills<br/>/api/v1/budget<br/>/api/v1/investments<br/>/api/v1/chat"]
+        ENDPOINTS["/api/v1/documents<br/>/api/v1/rag<br/>/api/v1/tasks<br/>/health"]
     end
 
-    INGESTION --> PROCESSOR
-    PROCESSOR --> STORAGE
+    INGESTION --> PROCESSING
+    PROCESSING --> STORAGE
     STORAGE --> AGENTS
     AGENTS --> API
 ```
 
-### Document Processing Flow
+---
 
-```mermaid
-flowchart LR
-    subgraph INPUT["Input"]
-        PDF["📄 PDF"]
-        IMG["🖼️ Image"]
-        TXT["📝 Text"]
-    end
+## Docker Services
 
-    subgraph CLASSIFY["Classify"]
-        C{"Document<br/>Type?"}
-    end
+All services are defined in the root `docker-compose.yml`.
 
-    subgraph PROCESS["Process"]
-        BANK_STMT["🏦 Bank Statement<br/>Parser"]
-        INVOICE["🧾 Invoice<br/>Parser"]
-        RECEIPT["🧾 Receipt<br/>Parser"]
-        TAX["📋 Tax Form<br/>Parser"]
-    end
-
-    subgraph EXTRACT["Extract"]
-        TXN["💳 Transactions"]
-        BILLS["📅 Bills"]
-        INV["📈 Investments"]
-    end
-
-    subgraph STORE["Store"]
-        DB[(PostgreSQL)]
-        VEC[(Vector DB)]
-    end
-
-    INPUT --> C
-    C -->|"Bank Statement"| BANK_STMT
-    C -->|"Invoice"| INVOICE
-    C -->|"Receipt"| RECEIPT
-    C -->|"Tax Form"| TAX
-
-    BANK_STMT --> TXN
-    INVOICE --> BILLS
-    RECEIPT --> TXN
-    TAX --> INV
-
-    TXN --> DB
-    BILLS --> DB
-    INV --> DB
-    TXN --> VEC
-```
-
-### Agent Interaction Flow
-
-```mermaid
-flowchart TB
-    USER["👤 User"]
-
-    subgraph CHAT["Chat Interface"]
-        API_CHAT["/api/v1/chat"]
-    end
-
-    subgraph ROUTING["Agent Router"]
-        ROUTER{"Intent<br/>Detection"}
-    end
-
-    subgraph AGENTS["Agents"]
-        BILL["💸 Bill Reminder<br/><i>Due dates, payments</i>"]
-        BUDGET["📈 Budget Analyzer<br/><i>Spending, trends</i>"]
-        INVEST["📊 Investment Tracker<br/><i>Portfolio, performance</i>"]
-    end
-
-    subgraph DATA["Data Sources"]
-        DB[(Structured Data)]
-        VEC[(Vector Store)]
-    end
-
-    USER <-->|"Natural Language"| API_CHAT
-    API_CHAT --> ROUTER
-    ROUTER -->|"Bill question"| BILL
-    ROUTER -->|"Budget question"| BUDGET
-    ROUTER -->|"Investment question"| INVEST
-
-    BILL <--> DB
-    BUDGET <--> DB
-    INVEST <--> DB
-    BILL <--> VEC
-    BUDGET <--> VEC
-    INVEST <--> VEC
-```
-
-### Data Model
-
-```mermaid
-erDiagram
-    DOCUMENT ||--o{ TRANSACTION : contains
-    DOCUMENT ||--o{ BILL : contains
-    ACCOUNT ||--o{ TRANSACTION : has
-    ACCOUNT ||--o{ INVESTMENT : holds
-
-    DOCUMENT {
-        uuid id PK
-        string filename
-        string type
-        timestamp uploaded_at
-        timestamp processed_at
-        string status
-    }
-
-    TRANSACTION {
-        uuid id PK
-        date date
-        decimal amount
-        string merchant
-        string category
-        uuid account_id FK
-        uuid document_id FK
-    }
-
-    BILL {
-        uuid id PK
-        string payee
-        decimal amount
-        date due_date
-        boolean recurring
-        string status
-        uuid document_id FK
-    }
-
-    ACCOUNT {
-        uuid id PK
-        string name
-        string type
-        string institution
-        decimal balance
-    }
-
-    INVESTMENT {
-        uuid id PK
-        string symbol
-        decimal shares
-        decimal cost_basis
-        uuid account_id FK
-    }
-```
+| Service | Image / Dockerfile | Purpose |
+|---|---|---|
+| **postgres** | `postgres:18-alpine` | Metadata & connector state |
+| **redis** | `redis:8-alpine` | Celery broker + result backend |
+| **ollama** | `ollama/ollama:latest` | Default LLM server (llama3) |
+| **keycloak** | `keycloak:26.0.0` | Identity provider (OIDC) |
+| **traefik** | `traefik:v3.2` | Reverse proxy with forward-auth |
+| **oauth2-proxy** | `oauth2-proxy:v7.7.1` | Bearer token validation at edge |
+| **api** | `docker/Dockerfile.api` | FastAPI application (uvicorn) |
+| **worker** | `docker/Dockerfile.api` | Celery worker (prefork pool) |
+| **flower** | `docker/Dockerfile.api` | Celery monitoring UI (profile: `flower`) |
+| **connector** | `docker/Dockerfile.connector` | External integrations (profile: `connector`) |
 
 ---
 
-## Layer Details
+## API Layer
 
-### 1. Ingestion Layer
+Routes are in `src/api/routes/`. All `/api/v1/*` routes require OAuth2 via `require_oauth2_token`.
 
-The entry points for financial data into the system.
-
-| Source | Priority | Description |
-|--------|----------|-------------|
-| **File Upload** | P0 (MVP) | Direct upload of PDFs, images (bank statements, receipts, invoices) |
-| **Email Import** | P1 | Parse emails for bills, receipts, statements (IMAP or Gmail API) |
-| **Plaid Integration** | P1 | Real-time bank transaction data via Plaid API |
-| **Brokerage APIs** | P2 | Portfolio data from brokerages (Alpaca, Schwab, etc.) |
-
-### 2. Finance Document Processor
-
-The intelligence layer that understands financial documents.
-
-#### Document Classifier
-Identifies document type to route to appropriate parser:
-- Bank statements
-- Credit card statements
-- Invoices/bills
-- Receipts
-- Tax forms (W-2, 1099, etc.)
-- Brokerage statements
-
-#### OCR Engine
-Handles non-text documents:
-- Scanned PDFs
-- Photos of receipts
-- Screenshots
-
-#### Statement Parser
-Format-specific parsers for structured extraction:
-- Major bank statement formats
-- Credit card statement formats
-- Brokerage statement formats
-
-#### Extraction Pipeline
-Extracts structured financial data:
-- **Transactions**: date, amount, merchant, category, account
-- **Bills**: payee, amount, due date, recurring flag
-- **Investments**: symbol, shares, price, value, gain/loss
-
-### 3. Storage Layer
-
-#### Structured Data (PostgreSQL)
-Relational storage for extracted financial data:
-
-```sql
--- Core tables
-transactions (id, date, amount, merchant, category, account_id, document_id)
-bills (id, payee, amount, due_date, recurring, status, document_id)
-accounts (id, name, type, institution, balance)
-investments (id, symbol, shares, cost_basis, account_id)
-documents (id, filename, type, uploaded_at, processed_at, status)
-```
-
-#### Vector Store
-Embeddings for semantic search and RAG:
-- Document text embeddings
-- Transaction descriptions for similarity search
-- Agent context retrieval
-
-### 4. Agentic Layer
-
-AI agents that provide financial intelligence.
-
-| Agent | Purpose | Key Features |
-|-------|---------|--------------|
-| **Bill Reminder** | Never miss a payment | Due date alerts, payment tracking, recurring detection |
-| **Budget Analyzer** | Understand spending | Category breakdown, trends, budget vs actual |
-| **Investment Tracker** | Monitor portfolio | Holdings view, performance, rebalancing suggestions |
-| **Tax Assistant** (future) | Simplify taxes | Deduction tracking, document organization |
-| **Savings Coach** (future) | Build wealth | Goal tracking, savings recommendations |
-
-### 5. API Layer
-
-RESTful API secured with OAuth2 (Keycloak).
-
-#### OAuth 2.0 Flows
-
-FinAgentX implements two distinct OAuth 2.0 flows for different purposes:
-
-##### #1 Keycloak OAuth 2.0 (Machine-to-Machine)
-- **Grant Type**: Client-Credentials Grant
-- **Purpose**: Secures FinAgentX API endpoints
-- **Flow**: Service-to-service authentication
-- **Implementation**:
-  - `src/api/auth.py` - validates JWT tokens via `require_oauth2_token` dependency
-  - Traefik + OAuth2 Proxy validate at edge (defense-in-depth)
-  - Keycloak 26.0 as identity provider
-- **Use Case**: External services/clients calling `/api/v1/*` endpoints
-- **Config**: `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `OAUTH2_ENABLED`
-- **Token**: Access token (JWT) for API authorization
-
-##### #2 Google OAuth 2.0 (User Consent)
-- **Grant Type**: Authorization Code Flow
-- **Purpose**: Authorizes access to user's Google Drive/Calendar data
-- **Flow**: User grants consent via browser, app receives access/refresh tokens
-- **Implementation**:
-  - `connectors/google_drive/drive.py` - Google Drive OAuth
-  - `connectors/google_calendar/calendar.py` - Google Calendar OAuth
-  - Tokens stored in `OAuthToken` database table (per `user_email`)
-- **Use Case**: End users granting permission to access their Google account data
-- **Config**: `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID`, `CONNECTOR_GOOGLE_OAUTH_CLIENT_SECRET`, `CONNECTOR_GOOGLE_AUTH_MODE`
-- **Token**: Access/refresh tokens for Google API calls
-
-Both are OAuth 2.0 flows with different grant types for different purposes.
+| Prefix | Module | Description |
+|---|---|---|
+| `/api/v1/documents` | `documents.py` | Upload, list, delete, replace documents |
+| `/api/v1/rag` | `rag.py` | Query the RAG pipeline |
+| `/api/v1/tasks` | `tasks.py` | Check Celery task status |
+| `/health` | `main.py` | Health check (no auth) |
 
 ---
 
-## Implementation Phases
+## Document Processing Pipeline
 
-### Phase 1: Foundation (MVP)
-- [ ] File upload endpoint for financial documents
-- [ ] Basic document classifier (bank statement vs invoice vs receipt)
-- [ ] PDF text extraction
-- [ ] Simple transaction extraction (date, amount, description)
-- [ ] PostgreSQL schema for transactions, documents
-- [ ] Basic bill reminder agent (manual bill entry)
+1. **Upload** — file saved to storage backend (local / S3 / GCS / Azure)
+2. **Celery task** (`process_file_for_embedding`) — extracts text from PDF, CSV, Excel, or plaintext
+3. **Chunking** — `RecursiveCharacterTextSplitter` (1000 chars, 100 overlap)
+4. **Persist** — chunks saved to `finagentx.document_chunks`; metadata to `finagentx.document_metadata`
+5. **Index** — embeddings generated (HuggingFace `all-MiniLM-L6-v2` default) and added to FAISS index
 
-### Phase 2: Intelligence
-- [ ] OCR for scanned documents
-- [ ] Statement parser for major banks
-- [ ] Transaction categorization (ML-based)
-- [ ] Vector store integration for RAG
-- [ ] Budget analyzer agent with spending insights
+Delete and replace operations also run as Celery tasks.
 
-### Phase 3: Connectivity
-- [ ] Plaid integration for real-time transactions
-- [ ] Email import for bills/receipts
-- [ ] Investment tracker with brokerage data
-- [ ] Multi-account support
+---
 
-### Phase 4: Advanced
-- [ ] Tax document processing
-- [ ] Tax assistant agent
-- [ ] Savings coach agent
-- [ ] Mobile app / notifications
+## Data Model
+
+### API schema (`finagentx`)
+
+| Table | Key columns |
+|---|---|
+| `document_metadata` | `id`, `filename`, `file_path`, `file_type`, `chunk_count`, `status`, `celery_task_id`, `last_error` |
+| `document_chunks` | `id`, `document_id` (FK), `chunk_index`, `content` |
+
+### Connectors schema (`connectors`)
+
+| Table | Key columns |
+|---|---|
+| `connector_state` | `connector_name`, `key`, `value` |
+| `sync_manifest` | `content_id`, `content_hash` (SHA-256), `metadata_json` |
+| `oauth_tokens` | `provider`, `user_email`, `access_token`, `refresh_token`, `client_id`, `client_secret` |
+
+Migrations are managed by Alembic — `alembic/` for the API, `connectors/alembic/` for connectors.
+
+---
+
+## Connectors
+
+Connectors are a **separate package** in `connectors/` with their own `pyproject.toml`, Alembic config, and Docker service.
+
+All connectors extend `BaseConnector` (`connectors/base.py`) and implement `sync()`. They use `ConnectorState` for sync tokens, `SyncManifest` for SHA-256 deduplication, and `index_content()` to push documents to the API's `/api/v1/documents/` endpoint.
+
+| Connector | Module | Data synced |
+|---|---|---|
+| **Google Drive** | `connectors/google_drive/drive.py` | Docs, Sheets (exported), text files |
+| **Google Calendar** | `connectors/google_calendar/calendar.py` | Calendar events (formatted as text) |
+
+---
+
+## Agents
+
+Agents live in `src/agents/` and are thin wrappers around the RAG pipeline (`run_rag()`). They send a domain-specific prompt and return the LLM response.
+
+| Agent | Class | Purpose |
+|---|---|---|
+| **Bill Reminder** | `BillReminder` | List upcoming bills and due dates |
+| **Budget Analyzer** | `BudgetAnalyzer` | Analyze spending patterns |
+| **Investment Tracker** | `InvestmentTracker` | Summarize portfolio data |
+| **Spending Reporter** | `SpendingReporter` | Generate monthly spending reports |
+
+---
+
+## RAG Pipeline
+
+- **Embeddings**: HuggingFace (`all-MiniLM-L6-v2`) or OpenAI — configured via `EMBEDDING_PROVIDER`
+- **Vector store**: FAISS (on-disk at `FAISS_INDEX_DIR`)
+- **LLM**: Ollama (`llama3`) by default; also supports OpenAI and HuggingFace — configured via `LLM_PROVIDER`
+- **Chain**: LangChain `RetrievalQA` in `src/embeddings/rag_pipeline.py`
+
+---
+
+## Authentication
+
+### Keycloak OAuth 2.0 (Machine-to-Machine)
+- **Grant**: Client Credentials
+- **Purpose**: Secures `/api/v1/*` endpoints
+- **Stack**: Keycloak 26.0 + Traefik forward-auth + OAuth2 Proxy (defense-in-depth)
+- **Implementation**: `src/api/auth.py` — `require_oauth2_token` dependency
+
+### Google OAuth 2.0 (User Consent)
+- **Grant**: Authorization Code Flow
+- **Purpose**: Access user's Google Drive / Calendar data
+- **Tokens**: Stored in `connectors.oauth_tokens` table per `user_email`
+- **Implementation**: `connectors/google_drive/drive.py`, `connectors/google_calendar/calendar.py`
 
 ---
 
 ## Technology Stack
 
-| Component | Technology | Notes |
-|-----------|------------|-------|
-| **API** | FastAPI | Already in place |
-| **Auth** | Keycloak + OAuth2 | Already in place |
-| **Database** | PostgreSQL | Already in place |
-| **Vector Store** | pgvector or Qdrant | TBD |
-| **OCR** | Tesseract or AWS Textract | TBD |
-| **PDF Parsing** | PyMuPDF, pdfplumber | TBD |
-| **ML/Categorization** | scikit-learn, transformers | TBD |
-| **Bank API** | Plaid | Future |
-| **LLM** | OpenAI / local models | For agents |
-
----
-
-## What We're NOT Building (Scope)
-
-- ❌ Generic document management (Google Drive clone)
-- ❌ Calendar/scheduling features
-- ❌ General-purpose file sync
-- ❌ Social features
-- ❌ Accounting software (QuickBooks replacement)
-
----
-
-## Success Metrics
-
-1. **Document Processing**: 90%+ accuracy on transaction extraction from bank statements
-2. **Bill Detection**: Correctly identify due dates and amounts from uploaded bills
-3. **User Value**: Users can answer "Where did my money go this month?" via the app
-4. **Agent Utility**: Bill reminder prevents at least one missed payment per user
-
----
-
-## Open Questions
-
-1. **OCR Provider**: Self-hosted Tesseract vs cloud (AWS Textract, Google Vision)?
-2. **Bank Statement Formats**: Start with top 5 banks or build generic parser?
-3. **Plaid Costs**: When to introduce Plaid given per-user costs?
-4. **LLM Choice**: OpenAI API vs self-hosted models for agents?
-
----
-
-## References
-
-- [Plaid API Documentation](https://plaid.com/docs/)
-- [pdfplumber for PDF extraction](https://github.com/jsvine/pdfplumber)
-- [pgvector for embeddings](https://github.com/pgvector/pgvector)
+| Component | Technology |
+|---|---|
+| **API framework** | FastAPI (uvicorn) |
+| **Task queue** | Celery + Redis 8 |
+| **Database** | PostgreSQL 18 |
+| **Vector store** | FAISS |
+| **Embeddings** | HuggingFace `all-MiniLM-L6-v2` (default) / OpenAI |
+| **LLM** | Ollama `llama3` (default) / OpenAI / HuggingFace |
+| **Auth** | Keycloak 26.0 + OAuth2 Proxy + Traefik v3.2 |
+| **File storage** | Local, S3, GCS, or Azure Blob |
+| **PDF parsing** | PyPDF2 |
+| **Orchestration** | Docker Compose |
+| **Connectors** | Google Drive, Google Calendar |

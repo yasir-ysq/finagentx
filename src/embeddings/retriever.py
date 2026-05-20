@@ -32,7 +32,9 @@ def get_retriever(k=5):
     return vector_store.as_retriever(search_kwargs={"k": k})
 
 
-def retrieve_with_source(query: str, k: int = 5) -> list[dict[str, Any]]:
+def retrieve_with_source(
+    query: str, k: int = 5, score_threshold: float = 0.5
+) -> list[dict[str, Any]]:
     """
     Retrieve documents from FAISS and fetch corresponding PostgreSQL records.
 
@@ -40,7 +42,12 @@ def retrieve_with_source(query: str, k: int = 5) -> list[dict[str, Any]]:
         - vector_content: The text stored in FAISS
         - db_content: The plain text from PostgreSQL DocumentChunk
         - metadata: Combined metadata (filename, source, document_id, chunk_index)
-        - score: Similarity score from FAISS
+        - score: Cosine similarity score (0-1)
+
+    Args:
+        query: Search query string
+        k: Maximum number of results to return
+        score_threshold: Minimum cosine similarity (0-1). Results below this are filtered out.
     """
     _ensure_index_exists()
     embeddings = get_embeddings()
@@ -48,13 +55,14 @@ def retrieve_with_source(query: str, k: int = 5) -> list[dict[str, Any]]:
         str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True
     )
 
-    # Use similarity_search_with_score to get scores
-    results = vector_store.similarity_search_with_score(query, k=k)
+    results = vector_store.similarity_search_with_relevance_scores(query, k=k)
 
     db = SessionLocal()
     try:
         output = []
-        for doc, score in results:
+        for doc, similarity in results:
+            if similarity < score_threshold:
+                continue
             document_id = doc.metadata.get("document_id")
             chunk_index = doc.metadata.get("chunk_index")
 
@@ -92,7 +100,7 @@ def retrieve_with_source(query: str, k: int = 5) -> list[dict[str, Any]]:
                     "vector_content": doc.page_content,
                     "db_content": db_content,
                     "metadata": {**doc.metadata, **(db_metadata or {})},
-                    "score": float(score),
+                    "score": float(similarity),
                 }
             )
 

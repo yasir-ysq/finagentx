@@ -61,6 +61,7 @@ make status
 ## 📚 Documentation
 
 - **[Developer Onboarding Guide](docs/onboarding.md)** - Complete setup and troubleshooting
+- **[End-to-End Usage](docs/end-to-end-usage.md)** - Upload, search, and RAG query walkthrough
 - **[Developer Guide](docs/developer.md)** - API usage, testing, and development workflows
 - **[System Architecture](docs/system-architecture.md)** - Overall system design and components
 - **[Data Architecture](docs/data-architecture.md)** - Data models and storage patterns
@@ -74,5 +75,6 @@ make status
 |---|---|---|---|
 | API Documentation | http://localhost:8000/docs | 8000 | Swagger UI docs |
 | OpenAPI Spec | http://localhost:8000/openapi.json | 8000 | JSON API specification |
+| Postman Collection | [`postman/`](postman/) | — | Pre-built collection and environment |
 
-> **Tip:** You can import `http://localhost:8000/openapi.json` directly into Postman to get a full collection of all API endpoints.
+All API workflows (upload, search, RAG queries, task status) can be performed via **Swagger UI** or **Postman**. A ready-to-use Postman collection is checked into [`postman/`](postman/) — see its [README](postman/README.md) for import instructions. You can also generate a fresh collection by importing `http://localhost:8000/openapi.json` directly into Postman.

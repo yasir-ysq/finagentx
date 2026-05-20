@@ -40,7 +40,35 @@ make up
 
 ---
 
-## 🔄 Common Commands
+## 💻 Optional: Local Development Setup
+
+The virtual environment is **not required** for running FinAgentX with Docker. Everything can be run fully inside Docker containers, and the local virtual environment can be skipped altogether.
+
+However, the project keeps a local virtual environment to speed up development workflows such as:
+
+- Running pre-commit hooks
+- Running tests locally for faster iteration
+- Using `uv run` for local scripts and tooling
+
+```bash
+# Install uv (if not already installed)
+brew install uv
+
+# Install dependencies and create virtual environment
+uv sync
+
+# Activate the virtual environment (optional - uv auto-activates in most cases)
+source .venv/bin/activate
+
+# Install pre-commit hooks (runs linting/tests before pushes)
+pre-commit install
+```
+
+> **Note:** Most commands use Docker (`make lint`, `make format`, `make check` all run in Docker containers). The local virtual environment is only for the pre-commit git hooks and running tests directly.
+
+---
+
+## �🔄 Common Commands
 
 | Command | Description |
 |---------|-------------|
