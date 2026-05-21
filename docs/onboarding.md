@@ -68,6 +68,19 @@ pre-commit install
 
 ---
 
+## 🚦 Branching Strategy (IMPORTANT)
+
+> **Before you start coding:**
+>
+> - Always **check out the latest release branch** (e.g., `release/v4.0.0`) from origin.
+> - **Create your feature branch from the latest release branch**, NOT from `main`.
+>
+> This ensures your work is properly isolated and follows the team’s release flow.
+>
+> For step-by-step instructions, see the [Release Process Guide](release-process.md).
+
+---
+
 ## �🔄 Common Commands
 
 | Command | Description |
