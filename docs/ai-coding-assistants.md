@@ -10,7 +10,7 @@ This project supports **multiple AI coding assistants**. Developers are free to 
 |---|---|---|---|---|
 | **Windsurf Cascade** | `.windsurfrules` → symlink to `AGENTS.md` | `.windsurf/workflows/*.md` | `.agents/skills/<name>/SKILL.md` | `docs/windsurf-guide.md` |
 | **Anthropic Claude Code** | `CLAUDE.md` → symlink to `AGENTS.md` | `.agents/skills/<name>/SKILL.md` (invoke via `/skill-name`) | `.agents/skills/<name>/SKILL.md` | `docs/claude-code-guide.md` |
-| **GitHub Copilot** | `.github/copilot-instructions.md` → symlink to `AGENTS.md` | `.github/copilot/prompts/*.prompt.md` | `.agents/skills/<name>/SKILL.md` | `docs/copilot-guide.md` |
+| **GitHub Copilot** | `.github/copilot-instructions.md` → symlink to `AGENTS.md` | `.agents/skills/<name>/SKILL.md` (auto-discovered) | `.agents/skills/<name>/SKILL.md` | `docs/copilot-guide.md` |
 
 All three platforms implement the same **[Agent Skills open standard](https://agentskills.io)** and automatically scan `.agents/skills/`. Project rules are maintained once in `AGENTS.md` and distributed via symlinks.
 
@@ -80,15 +80,18 @@ Tool-native paths (`.claude/skills/`, `.github/skills/`, `.windsurf/skills/`) al
 
 `AGENTS.md` is the single source. `CLAUDE.md`, `.windsurfrules`, and `.github/copilot-instructions.md` are symlinks. Edit `AGENTS.md` and you're done.
 
-### Commands → still tool-specific
+### Commands → minimal sync needed
 
-When updating skills or commands, keep the three locations in sync:
+Our Windsurf workflows (`.windsurf/workflows/`) use a **thin wrapper** pattern — each workflow delegates to the corresponding Agent Skill rather than duplicating its content. This means:
+
+- When you update a **skill** (`.agents/skills/<name>/SKILL.md`), the workflows pick up the change automatically — no sync needed.
+- Only update a workflow if the skill's **name or description** changes.
 
 | When you change... | Also update... |
 |---|---|
-| `.agents/skills/<name>/SKILL.md` | `.windsurf/workflows/<name>.md` and `.github/copilot/prompts/<name>.prompt.md` |
-| `.windsurf/workflows/<name>.md` | `.agents/skills/<name>/SKILL.md` and `.github/copilot/prompts/<name>.prompt.md` |
-| `.github/copilot/prompts/<name>.prompt.md` | `.agents/skills/<name>/SKILL.md` and `.windsurf/workflows/<name>.md` |
+| `.agents/skills/<name>/SKILL.md` (content) | Nothing — workflows delegate to the skill |
+| `.agents/skills/<name>/SKILL.md` (name/description) | `.windsurf/workflows/<name>.md` frontmatter description |
+| Add a new skill | Create a matching `.windsurf/workflows/<name>.md` thin wrapper |
 
 ### Skills → nothing to sync
 
@@ -129,17 +132,14 @@ CLAUDE.md                                # symlink → AGENTS.md
     templates/
     references/
 
-.windsurf/workflows/                     # Windsurf workflows (slash commands)
+.windsurf/workflows/                     # Windsurf workflows (thin wrappers → slash commands)
   new-api-endpoint.md
   new-connector.md
   release.md
   db-migration.md
 
-.github/copilot/prompts/                 # GitHub Copilot prompt files
-  new-api-endpoint.prompt.md
-  new-connector.prompt.md
-  release.prompt.md
-  db-migration.prompt.md
+                                         # Note: .github/copilot/prompts/ not needed —
+                                         # Copilot discovers skills from .agents/skills/ directly
 
 docs/
   ai-coding-assistants.md                # This file — overview and sync guide

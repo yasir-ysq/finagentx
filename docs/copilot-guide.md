@@ -11,9 +11,9 @@ This guide explains how the FinAgentX project is configured to work with **GitHu
 | What you want | How to do it |
 |---|---|
 | Always-on project rules | Edit `AGENTS.md` (`.github/copilot-instructions.md` is a symlink) |
-| Reusable multi-step task | Add a prompt file in `.github/copilot/prompts/` |
+| Reusable multi-step task | Add a Skill in `.agents/skills/` (auto-discovered) |
 | Teach Copilot a new capability | Add a Skill in `.agents/skills/` |
-| Run a prompt | Type `#prompt-name` in Copilot Chat |
+| Invoke a skill | Copilot auto-discovers skills when the task matches |
 
 ---
 
@@ -54,42 +54,38 @@ All tools read the same `AGENTS.md` content via symlinks:
 
 ---
 
-## 2. Prompt Files — Reusable Task Playbooks
+## 2. Skills as Commands — Auto-Discovered Task Playbooks
 
-**Directory:** `.github/copilot/prompts/`
+**Directory:** `.agents/skills/`
 
-Prompt files are step-by-step instructions that Copilot follows when you reference them in chat. They're the equivalent of Windsurf workflows and Claude Code custom slash commands. (Copilot also supports **Agent Skills** — richer, auto-discovered `SKILL.md` bundles — which are the equivalent of Claude Code's Skills and Windsurf's Cascade Skills. See the Skills section below.)
+GitHub Copilot auto-discovers Agent Skills from `.agents/skills/` and makes them available as commands. This means **no separate `.github/copilot/prompts/` directory is needed** — the skills serve as both capability bundles and invokable task playbooks.
 
-### Available Prompts
+### Available Skills (auto-discovered)
 
-| Prompt | File | Purpose |
+| Skill | File | Purpose |
 |---|---|---|
-| `#new-api-endpoint` | `.github/copilot/prompts/new-api-endpoint.prompt.md` | Scaffold a new FastAPI route with schemas, auth, tests |
-| `#new-connector` | `.github/copilot/prompts/new-connector.prompt.md` | Add a new external integration (Slack, OneDrive, etc.) |
-| `#release` | `.github/copilot/prompts/release.prompt.md` | Prepare a release: version bump, changelog, release notes |
-| `#db-migration` | `.github/copilot/prompts/db-migration.prompt.md` | Generate and apply an Alembic migration |
+| `new-api-endpoint` | `.agents/skills/new-api-endpoint/SKILL.md` | Scaffold a new FastAPI route with schemas, auth, tests |
+| `new-connector` | `.agents/skills/new-connector/SKILL.md` | Add a new external integration (Slack, OneDrive, etc.) |
+| `release` | `.agents/skills/release/SKILL.md` | Prepare a release: version bump, changelog, release notes |
+| `db-migration` | `.agents/skills/db-migration/SKILL.md` | Generate and apply an Alembic migration |
 
-### How to use
+### How it works
 
-Reference the prompt in Copilot Chat using `#`:
+Copilot reads the `description` field in each `SKILL.md` frontmatter and invokes the skill when:
+- A task matches the skill's description (auto-discovery)
+- You explicitly ask for a task matching the skill name
 
-```
-#new-api-endpoint
-```
+### Skill format
 
-Copilot will read the prompt file and follow the steps interactively — asking you questions, writing code, and suggesting commands to run.
-
-### Prompt file format
-
-Each prompt is a Markdown file with YAML frontmatter:
+Each skill is a directory with a `SKILL.md` file:
 
 ```markdown
 ---
-description: Short description shown when browsing prompts
-mode: agent
+name: skill-name
+description: When to use this skill
 ---
 
-# Title
+# Skill Title
 
 ## Steps
 
@@ -98,13 +94,9 @@ mode: agent
 ...
 ```
 
-Key frontmatter fields:
-- **`description`** — shown when browsing available prompts
-- **`mode`** — set to `agent` for multi-step agentic tasks (can also use `edit` or `ask`)
-
 ---
 
-## 3. Prompt Files vs Makefile — What's the Difference?
+## 3. Skills vs Makefile — What's the Difference?
 
 ### Makefile = deterministic shell commands
 
@@ -117,7 +109,7 @@ db-migrate:
 - No intelligence — if it fails, you debug manually
 - Great for: build, lint, test, deploy — anything repeatable and static
 
-### Prompt file = AI-guided procedure
+### Skill = AI-guided procedure
 
 ```markdown
 1. Determine if the migration is for API or connectors
@@ -137,9 +129,9 @@ db-migrate:
 | Use a... | When... |
 |---|---|
 | **Makefile target** | The steps are fixed shell commands that don't change |
-| **Prompt file** | The task requires reading code, making decisions, or generating new code |
+| **Skill** | The task requires reading code, making decisions, or generating new code |
 
-They complement each other — prompt files often **call** Make targets as part of their steps.
+They complement each other — skills often **call** Make targets as part of their steps.
 
 ---
 
@@ -157,30 +149,11 @@ No additional configuration is needed — Copilot automatically discovers `.gith
 
 ---
 
-## 5. Skills — Reusable Capability Bundles
+## 5. Additional Notes on Skills
 
-**Skills** are richer than prompt files: each Skill is a folder containing a `SKILL.md` (YAML frontmatter + instructions) plus optional scripts, templates, and reference assets. Unlike prompts (which you invoke explicitly), Skills are **auto-discovered** by the AI when a task matches the Skill's `description`.
-
-All major tools implement the **[Agent Skills standard](https://agentskills.io)**, so a single `SKILL.md` is portable across Claude Code, GitHub Copilot, and Windsurf Cascade.
-
-### Canonical location
-
-```
-.agents/skills/<skill-name>/
-  SKILL.md                    # Required — main instructions (YAML frontmatter + body)
-  templates/                  # Optional — file templates
-  references/                 # Optional — reference documentation
-  scripts/                    # Optional — scripts the agent can execute
-```
+For more details on the Agent Skills standard, skill directory structure, and how skills work across tools, see `docs/ai-coding-assistants.md`.
 
 All tools automatically scan `.agents/skills/`. Tool-native paths (`.github/skills/`, `.claude/skills/`, `.windsurf/skills/`) also work but are **not needed** — use `.agents/skills/` to avoid duplication.
-
-### Skills vs Prompts / Commands
-
-| Use a... | When... |
-|---|---|
-| **Prompt / Command** | You have a specific multi-step task you want to invoke explicitly (e.g., `#new-api-endpoint`) |
-| **Skill** | You want the AI to auto-apply a reusable capability (with templates, examples, or scripts) whenever the task matches |
 
 ---
 
@@ -193,27 +166,18 @@ Unlike Windsurf and Claude Code, GitHub Copilot does **not** have:
 
 ---
 
-## 7. Creating New Prompts
+## 7. Adding New Skills
 
-To add a new prompt:
+To add a new skill that Copilot (and all other AI tools) will discover:
 
-1. Create a file: `.github/copilot/prompts/<name>.prompt.md`
-2. Add YAML frontmatter with `description` and `mode`
-3. Write clear, numbered steps for Copilot to follow
-4. Reference it in chat: `#<name>`
+1. Create a directory: `.agents/skills/<name>/`
+2. Create `SKILL.md` with YAML frontmatter (`name`, `description`) and step-by-step instructions
+3. Copilot auto-discovers it — no additional configuration needed
 
-### Tips for good prompts
+### Also update Windsurf
 
-- **Be specific** about file paths, patterns to follow, and conventions
-- **Reference existing files** as examples (e.g., "follow the pattern in `src/api/routes/documents.py`")
-- **Include verification steps** (lint, test, build) at the end
-- **Don't duplicate Makefile** — if a step is just a shell command, tell Copilot to suggest the Make target instead
-
-### Also update the other tools
-
-When adding a new prompt, create the matching files for the other AI assistants:
-- Windsurf workflow: `.windsurf/workflows/<name>.md`
-- Agent Skill: `.agents/skills/<name>/SKILL.md` (used by Claude Code)
+Windsurf requires a thin wrapper workflow for slash command invocation:
+- Create `.windsurf/workflows/<name>.md` with a `description` frontmatter and a brief delegation to the skill
 
 > **Note:** For project rules, no syncing is needed — `.github/copilot-instructions.md` is a symlink to `AGENTS.md`.
 
@@ -225,17 +189,14 @@ When adding a new prompt, create the matching files for the other AI assistants:
 AGENTS.md                                # Single source of truth for project rules
 .github/
   copilot-instructions.md                # symlink → ../AGENTS.md
-  copilot/
-    prompts/                             # Task playbooks (#prompt-name)
-      new-api-endpoint.prompt.md         # #new-api-endpoint
-      new-connector.prompt.md            # #new-connector
-      release.prompt.md                  # #release
-      db-migration.prompt.md             # #db-migration
-.agents/skills/                          # Agent Skills (cross-agent, auto-discovered)
+.agents/skills/                          # Agent Skills (auto-discovered by Copilot)
+  new-api-endpoint/SKILL.md
+  new-connector/SKILL.md
+  release/SKILL.md
+  db-migration/SKILL.md
 ```
 
 - **`AGENTS.md`** → What Copilot should always know (via `.github/copilot-instructions.md` symlink)
-- **Prompt files** → What Copilot should do when asked
-- **Skills** → What Copilot can learn to do (in `.agents/skills/`)
+- **Skills** → What Copilot can do (auto-discovered from `.agents/skills/`)
 
-> **Keeping in sync:** Project rules are automatic (symlinks). When editing prompts, also update the Windsurf workflows (`.windsurf/workflows/`) and Agent Skills (`.agents/skills/`, used by Claude Code). See `docs/ai-coding-assistants.md` for details.
+> **Keeping in sync:** Project rules are automatic (symlinks). Skills live in `.agents/skills/` and are shared across all tools. When adding a new skill, also create a thin wrapper in `.windsurf/workflows/` for Windsurf slash command support. See `docs/ai-coding-assistants.md` for details.

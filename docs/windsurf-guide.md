@@ -200,12 +200,31 @@ To add a new workflow:
 
 1. Create a file: `.windsurf/workflows/<command-name>.md`
 2. Add YAML frontmatter with a `description`
-3. Write clear, numbered steps for Cascade to follow
+3. Write a thin wrapper that delegates to the Agent Skill (avoids content duplication)
 4. Use the slash command: `/<command-name>`
+
+### Thin wrapper pattern (recommended)
+
+Rather than duplicating the full skill content, workflows should delegate to the matching Agent Skill. This keeps instructions in one place (`.agents/skills/`):
+
+```markdown
+---
+description: Short description shown in the slash command list
+---
+
+This workflow invokes the <skill-name> Agent Skill to <purpose>.
+
+Steps:
+
+1. Invoke the <skill-name> skill using the skill tool. The skill will guide you through:
+   - Step summary 1
+   - Step summary 2
+   - ...
+```
 
 ### Tips for good workflows
 
-- **Be specific** about file paths, patterns to follow, and conventions
+- **Delegate to skills** — keep the real instructions in `.agents/skills/<name>/SKILL.md`
 - **Reference existing files** as examples (e.g., "follow the pattern in `src/api/routes/documents.py`")
 - **Include verification steps** (lint, test, build) at the end
 - **Don't duplicate Makefile** — if a step is just a shell command, tell Cascade to run the Make target instead

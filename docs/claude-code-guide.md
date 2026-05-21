@@ -156,13 +156,12 @@ To add a new skill:
 - **Don't duplicate Makefile** — if a step is just a shell command, tell Claude to run the Make target instead
 - Add optional `templates/`, `references/`, or `scripts/` subdirectories for supporting files
 
-### Also update the other tools
+### Also update Windsurf
 
-When adding a new skill, create the matching files for the other AI assistants:
-- Windsurf workflow: `.windsurf/workflows/<skill-name>.md` (uses YAML frontmatter)
-- Copilot prompt: `.github/copilot/prompts/<skill-name>.prompt.md` (uses YAML frontmatter with `mode: agent`)
+When adding a new skill, create a thin wrapper workflow for Windsurf slash command support:
+- Windsurf workflow: `.windsurf/workflows/<skill-name>.md` (YAML frontmatter with `description`, delegates to the skill)
 
-The step content should be identical; only the file format and location differ.
+GitHub Copilot auto-discovers skills from `.agents/skills/` — no additional file needed.
 
 > **Note:** For project rules, no syncing is needed — `CLAUDE.md` is a symlink to `AGENTS.md`.
 

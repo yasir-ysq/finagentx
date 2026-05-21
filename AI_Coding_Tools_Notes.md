@@ -1,6 +1,6 @@
 # AI Coding Assistants — Comprehensive Reference Guide
 
-> **Personal notes by Yasir** — Last updated: April 2026 (Skills: revised after GitHub & Windsurf adopted the Agent Skills open standard)
+> **Personal notes by Yasir** — Last updated: May 2026 (full pass: corrected Claude Code & Copilot now read `.agents/skills/` natively; only Windsurf still needs thin `/workflows/` wrappers; cleaned up file-locations cheat sheet)
 > Reference project: [FinAgentX](https://github.com/yasir-ysq/finagentx)
 
 ---
@@ -8,19 +8,20 @@
 ## Table of Contents
 
 1. [The Big Picture](#the-big-picture)
-2. [Official Terminology](#official-terminology)
-3. [Project Rules — Always-On Context](#1-project-rules--always-on-context)
-4. [Custom Commands / Workflows / Prompts](#2-custom-commands--workflows--prompts)
-5. [Skills — Agent Skills Open Standard](#3-skills--agent-skills-open-standard)
-6. [Memory & Persistence](#4-memory--persistence)
-7. [Subagents — Claude Code Only](#5-subagents--claude-code-only)
-8. [Feature Comparison Matrix](#feature-comparison-matrix)
-9. [File Locations Cheat Sheet](#file-locations-cheat-sheet)
-10. [Format Differences](#format-differences)
-11. [How to Keep Everything in Sync](#how-to-keep-everything-in-sync)
-12. [Other Tools (Cursor, Cody, Aider)](#other-tools)
-13. [What I Used in FinAgentX](#what-i-used-in-finagentx)
-14. [Tips & Best Practices](#tips--best-practices)
+2. [`AGENTS.md` — Single Source of Truth (Symlink Pattern)](#agentsmd--single-source-of-truth-symlink-pattern)
+3. [Official Terminology](#official-terminology)
+4. [Project Rules — Always-On Context](#1-project-rules--always-on-context)
+5. [Custom Commands / Workflows / Prompts — Mostly Legacy](#2-custom-commands--workflows--prompts--mostly-legacy)
+6. [Skills — Agent Skills Open Standard](#3-skills--agent-skills-open-standard)
+7. [Memory & Persistence](#4-memory--persistence)
+8. [Subagents — Claude Code Only](#5-subagents--claude-code-only)
+9. [Feature Comparison Matrix](#feature-comparison-matrix)
+10. [File Locations Cheat Sheet](#file-locations-cheat-sheet)
+11. [Format Differences](#format-differences)
+12. [How to Keep Everything in Sync](#how-to-keep-everything-in-sync)
+13. [Other Tools (Cursor, Cody, Aider)](#other-tools)
+14. [What I Used in FinAgentX](#what-i-used-in-finagentx)
+15. [Tips & Best Practices](#tips--best-practices)
 
 ---
 
@@ -48,27 +49,56 @@ Not every tool has every layer — the table below shows who has what.
 
 ---
 
+## `AGENTS.md` — Single Source of Truth (Symlink Pattern)
+
+Project rules are written **once** in `AGENTS.md` at the repo root. The vendor-specific filenames (`CLAUDE.md`, `.windsurfrules`, `.github/copilot-instructions.md`) are **symlinks** to it — already set up in FinAgentX. Edit `AGENTS.md` and every tool sees the change instantly; no sync needed.
+
+[`AGENTS.md`](https://agents.md) is an emerging vendor-neutral open convention (adopted by OpenAI Codex, Cursor, Aider, Jules, Zed, and others). Tools that don't yet read it natively follow the symlink transparently.
+
+```
+AGENTS.md                                            ← real file
+CLAUDE.md                       → AGENTS.md         (symlink)
+.windsurfrules                  → AGENTS.md         (symlink)
+.github/copilot-instructions.md → ../AGENTS.md      (symlink)
+```
+
+**Caveats:** Windows needs Developer Mode for symlinks (otherwise fall back to a pre-commit hook that copies `AGENTS.md` → the three filenames). GitHub's web UI renders symlinks as small text files containing the target path.
+
+---
+
 ## Official Terminology
 
 This is the **correct, official terminology** for each tool. Don't mix them up.
 
-| Concept | Claude Code | Windsurf Cascade | GitHub Copilot |
-|---|---|---|---|
-| **Always-on project rules** | Project memory (`CLAUDE.md`) | Rules (`.windsurfrules`) | Custom instructions (`.github/copilot-instructions.md`) |
-| **Reusable task playbooks** | Custom slash commands (`.claude/commands/`) | Workflows (`.windsurf/workflows/`) | Prompt files (`.github/copilot/prompts/`) |
-| **Capability bundles** | **Agent Skills** (`.claude/skills/`) | **Cascade Skills** (`.windsurf/skills/`) | **Agent Skills** (`.github/skills/`) |
-| **Cross-session memory** | Learned context + `CLAUDE.md` | Cascade Memories (database) | — (no equivalent) |
-| **Delegated AI agents** | Subagents (`.claude/agents/`) | — | — |
-| **Invoking a command** | `/project:command-name` | `/command-name` | `#prompt-name` |
-| **Global user rules** | `~/.claude/CLAUDE.md` | Cascade Memories | VS Code settings |
+| Concept | Open / cross-tool | Claude Code | Windsurf Cascade | GitHub Copilot |
+|---|---|---|---|---|
+| **Always-on project rules** | `AGENTS.md` ([agents.md](https://agents.md) open convention) | Project memory (`CLAUDE.md`) | Rules (`.windsurfrules`) | Custom instructions (`.github/copilot-instructions.md`) |
+| **Reusable task playbooks** | `.agents/skills/<name>/SKILL.md` | Reads `.agents/skills/` natively — no `.claude/commands/` needed | Reads `.agents/skills/` for context, **but** needs a thin wrapper in `.windsurf/workflows/<name>.md` for explicit `/name` invocation | Reads `.agents/skills/` natively — no `.github/copilot/prompts/` needed |
+| **Capability bundles** | **Agent Skills** open standard ([agentskills.io](https://agentskills.io)) — `.agents/skills/<name>/SKILL.md` | Agent Skills — auto-discovers `.agents/skills/` (legacy fallback: `.claude/skills/`) | Cascade Skills — auto-discovers `.agents/skills/` (legacy fallback: `.windsurf/skills/`) | Agent Skills — auto-discovers `.agents/skills/` (legacy fallback: `.github/skills/`) |
+| **Cross-session memory** | — | Learned context + `CLAUDE.md` | Cascade Memories (database) | — (no equivalent) |
+| **Delegated AI agents** | — | Subagents (`.claude/agents/`) | — | — |
+| **Invoking a skill / command** | `/skill-name` | `/skill-name` (auto-discovered from `.agents/skills/`) | `/workflow-name` (resolved via the thin wrapper in `.windsurf/workflows/`) | `/skill-name` (auto-discovered from `.agents/skills/`) |
+| **Global user rules** | `~/.agents/skills/` (skills) | `~/.claude/CLAUDE.md` | Cascade Memories | VS Code settings |
 
 ### Key terminology traps
 
-- **"Skills"** originated with **Claude Code / Anthropic** but is now an **open standard** ([agentskills.io](https://agentskills.io)) adopted by GitHub Copilot (as "Agent Skills") and Windsurf Cascade (as "Cascade Skills"). All three use the same `SKILL.md` format. Don't confuse Skills with workflows or prompt files — those are user-invoked playbooks, whereas Skills are auto-discovered capability bundles.
-- **"Workflows"** is exclusively a **Windsurf** term. Claude Code calls them "custom commands."
-- **"Prompt files"** is exclusively a **Copilot** term. Claude Code and Windsurf don't use this phrase.
-- **"Rules"** in Windsurf means the `.windsurfrules` file. In Claude Code, the equivalent is called "project memory" (`CLAUDE.md`).
-- **"Memories"** in Windsurf means the persistent database. Claude Code doesn't have a "memories" feature — it has "learned context" and `CLAUDE.md`.
+- **`AGENTS.md`** is a **vendor-neutral open convention** ([agents.md](https://agents.md)) — not a Claude/Windsurf/Copilot feature. Tools that natively read `AGENTS.md` (Codex, Cursor, Aider, Jules, Zed, …) pick it up directly. For tools that still expect a vendor-specific filename (Claude Code, Windsurf, Copilot), **symlink** `CLAUDE.md`, `.windsurfrules`, and `.github/copilot-instructions.md` to `AGENTS.md` rather than maintaining three copies. See [§ AGENTS.md — Single Source of Truth](#agentsmd--single-source-of-truth-symlink-pattern).
+- **"Skills"** originated with **Claude Code / Anthropic** but is now an **open standard** ([agentskills.io](https://agentskills.io)) adopted by GitHub Copilot (as "Agent Skills") and Windsurf Cascade (as "Cascade Skills"). All three use the same `SKILL.md` format and all three auto-discover from `.agents/skills/`. Skills can be invoked explicitly as a slash command **and** are auto-selected by the agent when a task matches the skill's `description`.
+- **"Workflows"** is exclusively a **Windsurf** term. In FinAgentX, the `.windsurf/workflows/<name>.md` files are *thin wrappers* (3–5 lines of frontmatter + a one-line "invoke the `<name>` skill" body). The real content lives in `.agents/skills/<name>/SKILL.md`. Wrappers exist only because Windsurf doesn't yet expose skills directly as slash commands.
+- **"Prompt files"** is exclusively a **Copilot** term. They're no longer needed — Copilot now auto-discovers `.agents/skills/` and exposes each skill as `/skill-name`.
+- **"Custom slash commands"** (`.claude/commands/`) is a Claude Code term. Also no longer needed — Claude Code auto-discovers `.agents/skills/` and invokes each skill as `/skill-name`.
+- **"Rules"** in Windsurf means the `.windsurfrules` file. In Claude Code, the equivalent is called "project memory" (`CLAUDE.md`). The cross-tool open name is `AGENTS.md`.
+- **"Memories"** in Windsurf means the persistent database. Claude Code doesn't have a "memories" feature — it has "learned context" and `CLAUDE.md`. Copilot has no equivalent.
+- **Invocation prefix has converged on `/`**. The old `#prompt-name` (Copilot) and `/project:command-name` (Claude Code) prefixes still work for legacy files, but skills are uniformly `/skill-name` in all three tools.
+
+### Important practical finding (May 2026)
+
+- **Claude Code and GitHub Copilot** both auto-discover skills from `.agents/skills/<name>/SKILL.md` *and* expose each one as a `/skill-name` slash command directly — no wrapper files needed.
+- **Windsurf Cascade** auto-discovers `.agents/skills/` for *context*, but to invoke a skill explicitly as `/name` you still need a tiny wrapper file under `.windsurf/workflows/<name>.md` that delegates to the skill. The wrapper is ~5 lines — see the [Custom Commands section](#2-custom-commands--workflows--prompts--mostly-legacy) for the exact format used in FinAgentX.
+- The minimum-friction setup for multi-tool repos in 2026:
+  - **1×** `AGENTS.md` (symlinked from `CLAUDE.md`, `.windsurfrules`, `.github/copilot-instructions.md`)
+  - **1×** `.agents/skills/` tree (real content, shared by all three tools)
+  - **N×** thin `.windsurf/workflows/<name>.md` wrappers (one per skill that should be invokable as `/name` in Windsurf)
 
 ---
 
@@ -88,6 +118,8 @@ These files are read **automatically** every time the AI starts a conversation. 
 | **Nested/scoped** | Yes — `CLAUDE.md` in subdirectories | No | No |
 | **Max size** | No hard limit (but be concise) | No hard limit | No hard limit |
 | **Committed to Git** | Yes (should be) | Yes (should be) | Yes (should be) |
+
+> **In practice**, make all three symlinks to a single `AGENTS.md`. See [§ AGENTS.md — Single Source of Truth](#agentsmd--single-source-of-truth-symlink-pattern).
 
 ### Content best practices
 
@@ -109,130 +141,128 @@ The content should be **identical** across all three files (only the headers dif
 
 ---
 
-## 2. Custom Commands / Workflows / Prompts
+## 2. Custom Commands / Workflows / Prompts — Mostly Legacy
 
-Step-by-step instructions the AI follows when you invoke them. Perfect for multi-step tasks that require judgment, code generation, and context awareness.
+Historically each tool had its own per-tool format for "reusable task playbooks":
 
-### Comparison
+| Tool | Legacy directory | Status in 2026 |
+|---|---|---|
+| Claude Code | `.claude/commands/` | **No longer needed** — Claude reads `.agents/skills/` directly and invokes each skill as `/skill-name`. |
+| GitHub Copilot | `.github/copilot/prompts/` | **No longer needed** — Copilot reads `.agents/skills/` directly and invokes each skill as `/skill-name`. |
+| Windsurf Cascade | `.windsurf/workflows/` | **Still needed**, but only as a thin wrapper (~5 lines) that points to the real skill in `.agents/skills/`. Windsurf doesn't yet expose `.agents/skills/` directly as `/name` slash commands. |
 
-| | Claude Code | Windsurf | Copilot |
-|---|---|---|---|
-| **Official name** | Custom slash commands | Workflows | Prompt files |
-| **Directory** | `.claude/commands/` | `.windsurf/workflows/` | `.github/copilot/prompts/` |
-| **File extension** | `.md` | `.md` | `.prompt.md` |
-| **Frontmatter** | None (plain Markdown) | YAML (`description`) | YAML (`description`, `mode`) |
-| **Invocation** | `/project:name` | `/name` | `#name` in chat |
-| **User-level commands** | `~/.claude/commands/` | N/A | N/A |
-| **Variables / arguments** | `$ARGUMENTS` placeholder | N/A | N/A |
-| **Auto-run annotation** | N/A | `// turbo` above a step | N/A |
-| **Modes** | N/A | N/A | `agent`, `edit`, `ask` |
+**Rule of thumb:** write the real content **once** in `.agents/skills/<name>/SKILL.md`, and add a thin Windsurf wrapper only if you want that skill invokable as `/name` inside Windsurf chat.
 
-### Command format examples
+### Windsurf thin-wrapper format (the only one still in active use)
 
-**Claude Code** (`.claude/commands/new-api-endpoint.md`):
+FinAgentX example — `.windsurf/workflows/db-migration.md`:
+
+```markdown
+---
+description: Create and run a database migration for the API or connectors
+---
+
+This workflow invokes the db-migration Agent Skill to create and run database migrations.
+
+Steps:
+
+1. Invoke the db-migration skill using the skill tool. The skill will guide you through:
+   - Determining which package the migration belongs to (API or connectors)
+   - Generating the migration using make commands
+   - Reviewing and applying the migration
+```
+
+That's the whole file. The actual steps, examples, anti-patterns, scripts, and templates all live in `.agents/skills/db-migration/SKILL.md`, which is read by Claude Code and Copilot directly and by Windsurf via this wrapper.
+
+### Legacy formats (for reference only — not used in FinAgentX)
+
+<details>
+<summary>Click to expand legacy per-tool formats</summary>
+
+**Claude Code legacy** (`.claude/commands/<name>.md`) — supersded by skills:
 ```markdown
 # Add a New API Endpoint
 
 Create a new FastAPI route for the $ARGUMENTS resource.
 
 ## Steps
-
-1. **Create the route file** in `src/api/routes/`
-2. **Register the router** in `src/api/main.py`
-3. **Add Pydantic schemas** for request/response
-4. **Run linting**: `make lint`
-5. **Add tests** in `tests/`
+1. Create the route file in `src/api/routes/`
+2. Register the router in `src/api/main.py`
 ```
 
-**Windsurf** (`.windsurf/workflows/new-api-endpoint.md`):
+**Copilot legacy** (`.github/copilot/prompts/<name>.prompt.md`) — superseded by skills:
 ```markdown
 ---
-description: Scaffold a new FastAPI API endpoint with route, schemas, tests, and registration
----
-
-# Add a New API Endpoint
-
-## Steps
-
-1. **Create the route file** in `src/api/routes/`
-2. **Register the router** in `src/api/main.py`
-3. **Add Pydantic schemas** for request/response
-// turbo
-4. **Run linting**: `make lint`
-5. **Add tests** in `tests/`
-```
-
-**Copilot** (`.github/copilot/prompts/new-api-endpoint.prompt.md`):
-```markdown
----
-description: Scaffold a new FastAPI API endpoint with route, schemas, tests, and registration
+description: Scaffold a new FastAPI API endpoint
 mode: agent
 ---
 
 # Add a New API Endpoint
 
 ## Steps
-
-1. **Create the route file** in `src/api/routes/`
-2. **Register the router** in `src/api/main.py`
-3. **Add Pydantic schemas** for request/response
-4. **Run linting**: `make lint`
-5. **Add tests** in `tests/`
+1. Create the route file in `src/api/routes/`
+2. Register the router in `src/api/main.py`
 ```
 
-### When to use commands vs Makefile targets
+Legacy formats still work; they're just redundant if you already have an equivalent `SKILL.md`.
+</details>
+
+### When to use a skill vs a Makefile target
 
 | Use a... | When... |
 |---|---|
 | **Makefile target** | The steps are fixed shell commands that never change |
-| **AI command** | The task requires reading code, making decisions, or generating new code |
+| **Agent Skill** (`.agents/skills/<name>/SKILL.md`) | The task requires reading code, making decisions, or generating new code |
 
-They complement each other — AI commands often **call** Make targets as individual steps.
+They complement each other — skills often **call** Make targets as individual steps.
 
 ---
 
 ## 3. Skills — Agent Skills Open Standard
 
-**Skills** were introduced by Anthropic for Claude Code and have since become an **open standard** ([agentskills.io](https://agentskills.io)) adopted natively by **GitHub Copilot** (as "Agent Skills") and **Windsurf Cascade** (as "Cascade Skills"). All three tools use the same `SKILL.md` format — a single skill authored once can be portable across all three.
+**Skills** were introduced by Anthropic for Claude Code and have since become an **open standard** ([agentskills.io](https://agentskills.io)) adopted natively by **GitHub Copilot** (as "Agent Skills") and **Windsurf Cascade** (as "Cascade Skills"). All three tools use the same `SKILL.md` format — a single skill authored once is portable across all three.
 
-Skills are **richer than commands** — each Skill is a directory containing a `SKILL.md` plus optional supporting files. Unlike user-invoked commands, Skills are **auto-discovered** and invoked by the agent when a task matches the skill's `description`.
+Skills are **richer than legacy commands** — each skill is a directory containing a `SKILL.md` plus optional supporting files. Skills are **both** auto-discovered by the agent (when a task matches the skill's `description`) **and** explicitly invokable as a slash command (`/skill-name` in Claude Code and Copilot directly; in Windsurf via a thin wrapper).
 
 ### Platform support
 
-| Platform | Feature name | Workspace path | Global path | Cross-agent paths also scanned |
-|---|---|---|---|---|
-| **Claude Code** | Agent Skills (original) | `.claude/skills/<name>/SKILL.md` | `~/.claude/skills/<name>/SKILL.md` | — |
-| **GitHub Copilot** | Agent Skills | `.github/skills/`, `.claude/skills/`, `.agents/skills/` | `~/.copilot/skills/`, `~/.claude/skills/`, `~/.agents/skills/` | Additional dirs via `chat.agentSkillsLocations` |
-| **Windsurf Cascade** | Cascade Skills | `.windsurf/skills/<name>/SKILL.md` | `~/.codeium/windsurf/skills/<name>/SKILL.md` | `.agents/skills/`, `~/.agents/skills/`, and `.claude/skills/` (when Claude config reading is enabled) |
-| **Cursor** | — (no SKILL.md support yet) | Use `.cursor/rules/*.mdc` for rule-style guidance | User Rules in Settings | — |
+All three tools honor the open Agent Skills standard and auto-discover skills from `.agents/skills/<name>/SKILL.md`. The tool-specific paths (`.claude/skills/`, `.github/skills/`, `.windsurf/skills/`) are **legacy fallbacks** kept for backwards-compat — you don't need them if you use `.agents/skills/`.
 
-> **Cross-agent tip:** Place a skill under `.agents/skills/<name>/SKILL.md` to have it discovered by **both** Copilot and Windsurf without duplication. Claude Code does not currently scan `.agents/skills/`, so symlink or copy into `.claude/skills/` if you also want Claude to see it.
+| Platform | Open-standard path (primary, recommended) | Legacy tool-specific path (also scanned) | Global / personal paths |
+|---|---|---|---|
+| **Claude Code** | `.agents/skills/<name>/SKILL.md` | `.claude/skills/<name>/SKILL.md` | `~/.agents/skills/`, `~/.claude/skills/` |
+| **GitHub Copilot** | `.agents/skills/<name>/SKILL.md` | `.github/skills/`, `.claude/skills/` | `~/.agents/skills/`, `~/.copilot/skills/`, `~/.claude/skills/` (extra dirs via `chat.agentSkillsLocations`) |
+| **Windsurf Cascade** | `.agents/skills/<name>/SKILL.md` | `.windsurf/skills/`, `.claude/skills/` (when Claude config reading is enabled) | `~/.agents/skills/`, `~/.codeium/windsurf/skills/` |
+| **Cursor** | — (no `SKILL.md` support yet) | Use `.cursor/rules/*.mdc` for rule-style guidance | User Rules in Settings |
 
-### What makes Skills different from Commands
+> **Recommended:** put every skill under `.agents/skills/<name>/SKILL.md`. Claude Code, Copilot, and Windsurf all discover it natively — no duplication into `.claude/skills/`, `.github/skills/`, or `.windsurf/skills/`.
+>
+> **Windsurf-only caveat (slash-command surfacing, *not* discovery):** Windsurf auto-discovers `.agents/skills/` for context and lets the agent invoke skills via its internal `skill` tool. However, to make a skill **explicitly invokable as `/name`** from Windsurf chat, you currently need a thin `.windsurf/workflows/<name>.md` wrapper (~5 lines) that delegates to the skill. This is a UI/invocation limitation, not a discovery limitation — the skill itself is fully picked up. See [§ Custom Commands](#2-custom-commands--workflows--prompts--mostly-legacy).
 
-| | Custom Commands | Skills |
+### What makes Skills different from legacy Commands
+
+| | Legacy custom commands | Skills |
 |---|---|---|
-| **Structure** | Single `.md` file | Directory with `SKILL.md` + supporting files |
-| **Invocation** | Explicit: `/project:name` | **Automatic**: Claude discovers and uses when relevant |
-| **Purpose** | Step-by-step task playbook ("do this now") | Teach Claude a new capability ("know how to do this") |
-| **Scope** | Project (`.claude/commands/`) | Project (`.claude/skills/`) or personal (`~/.claude/skills/`) |
-| **Supports templates** | No | Yes — templates Claude fills in |
+| **Structure** | Single `.md` file | Directory with `SKILL.md` + optional supporting files |
+| **Invocation** | Explicit only: `/project:name`, `/name`, `#name` | **Auto-discovered** by the agent **and** invokable as `/skill-name` |
+| **Purpose** | Step-by-step playbook ("do this now") | Teach the agent a capability ("know how to do this") |
+| **Scope** | Per-tool (`.claude/commands/` etc.) | Cross-tool (`.agents/skills/`) or personal (`~/.agents/skills/`) |
+| **Supports templates** | No | Yes — templates the agent fills in |
 | **Supports examples** | No (inline only) | Yes — example outputs showing expected format |
-| **Supports scripts** | No | Yes — executable scripts Claude can run |
+| **Supports scripts** | No | Yes — executable scripts the agent can run |
 | **Supports reference docs** | No | Yes — detailed reference material |
-| **Equivalent in Windsurf** | Workflows | **Cascade Skills** (`.windsurf/skills/`) — same `SKILL.md` standard |
-| **Equivalent in Copilot** | Prompt files | **Agent Skills** (`.github/skills/`) — same `SKILL.md` standard |
+| **Still needed in 2026?** | No (Claude Code & Copilot) / Yes as thin wrapper (Windsurf) | **Yes — the primary format** |
 
 ### Skill directory structure
 
 ```
-.claude/skills/<skill-name>/
+.agents/skills/<skill-name>/
 ├── SKILL.md                    # Required — main instructions
-├── templates/                  # Optional — file templates for Claude to fill in
+├── templates/                  # Optional — file templates for the agent to fill in
 │   └── component.tsx.template
 ├── examples/                   # Optional — example outputs
 │   └── good-output.md
-├── scripts/                    # Optional — scripts Claude can execute
+├── scripts/                    # Optional — scripts the agent can execute
 │   └── validate.sh
 └── reference.md                # Optional — detailed reference docs
 ```
@@ -240,25 +270,30 @@ Skills are **richer than commands** — each Skill is a directory containing a `
 ### SKILL.md format
 
 ```markdown
+---
+name: your-skill-name
+description: One-line summary of what this skill does AND when the agent should use it.
+---
+
 # Your Skill Name
 
 ## Instructions
-[Clear, step-by-step guidance for Claude to follow]
+[Clear, step-by-step guidance for the agent to follow]
 
 ## Examples
-[Concrete examples of using this Skill]
+[Concrete examples of using this skill]
 ```
 
-Required fields in `SKILL.md`:
+Required frontmatter fields:
 - **`name`** — max 64 chars, lowercase, hyphens only, no XML tags
-- **`description`** — what the Skill does AND when Claude should use it
+- **`description`** — what the skill does AND when the agent should use it (the agent uses this to decide whether to auto-invoke)
 
 ### Types of Skills
 
 | Type | Where | Shared? |
 |---|---|---|
-| **Personal** | `~/.claude/skills/` | No — only you |
-| **Project** | `.claude/skills/` | Yes — via Git |
+| **Personal** | `~/.agents/skills/` (or `~/.claude/skills/`) | No — only you |
+| **Project** | `.agents/skills/` | Yes — via Git, discovered by Claude Code, Copilot, and Windsurf |
 | **Anthropic pre-built** | API / claude.ai | Yes — everyone |
 | **Open-source** | [github.com/anthropics/skills](https://github.com/anthropics/skills) | Yes — installable |
 
@@ -357,16 +392,16 @@ Claude Code supports **subagents** — specialized AI assistants with custom pro
 
 | Feature | Claude Code | Windsurf | Copilot |
 |---|---|---|---|
-| Always-on project rules | ✅ `CLAUDE.md` | ✅ `.windsurfrules` | ✅ `.github/copilot-instructions.md` |
-| Custom commands | ✅ `.claude/commands/` | ✅ `.windsurf/workflows/` | ✅ `.github/copilot/prompts/` |
-| Skills / capability bundles (`SKILL.md` standard) | ✅ `.claude/skills/` | ✅ `.windsurf/skills/` | ✅ `.github/skills/` |
-| Cross-session memory | ✅ (file-based) | ✅ (database) | ❌ |
+| Always-on project rules | ✅ `CLAUDE.md` (→ `AGENTS.md`) | ✅ `.windsurfrules` (→ `AGENTS.md`) | ✅ `.github/copilot-instructions.md` (→ `AGENTS.md`) |
+| Slash-command invocation of skills | ✅ `/skill-name` directly from `.agents/skills/` | ⚠️ Needs thin wrapper in `.windsurf/workflows/<name>.md` | ✅ `/skill-name` directly from `.agents/skills/` |
+| Skills / capability bundles (`SKILL.md` standard) | ✅ `.agents/skills/` (primary) | ✅ `.agents/skills/` (primary) | ✅ `.agents/skills/` (primary) |
+| Cross-session memory | ✅ (file-based, via `CLAUDE.md`) | ✅ (database — Cascade Memories) | ❌ |
 | Global user-level rules | ✅ `~/.claude/CLAUDE.md` | ✅ Cascade Memories | ⚠️ VS Code settings only |
 | Nested/scoped rules | ✅ `CLAUDE.md` in subdirs | ❌ | ❌ |
 | Subagents | ✅ `.claude/agents/` | ❌ | ❌ |
-| Auto-run commands | ❌ | ✅ `// turbo` | ❌ |
-| Command arguments | ✅ `$ARGUMENTS` | ❌ | ❌ |
-| Command modes | ❌ | ❌ | ✅ `agent`/`edit`/`ask` |
+| Auto-run command steps | ❌ | ✅ `// turbo` | ❌ |
+| Command arguments | ✅ `$ARGUMENTS` (in legacy `.claude/commands/`) | ❌ | ❌ |
+| Command modes | ❌ | ❌ | ✅ `agent` / `edit` / `ask` |
 | IDE integration | Terminal (CLI) | Windsurf IDE | VS Code / JetBrains |
 | Underlying model | Claude (Anthropic) | Claude / GPT (configurable) | GPT-4o / Claude / Gemini |
 
@@ -423,67 +458,76 @@ CLAUDE.md                          # Project memory (always-on rules)
 
 ### Project rules files
 
-All three use plain Markdown. The only difference is the header comment:
+All three are plain Markdown with identical content — in practice they're all symlinks to a single `AGENTS.md`. The file just needs a clear opening paragraph; no special header convention is required.
 
-| Tool | Header convention |
-|---|---|
-| Claude Code | `# Project — Rules for Claude Code` |
-| Windsurf | `# Project — Rules for Cascade` |
-| Copilot | `# Project — Rules for GitHub Copilot` |
+### Skill files (`.agents/skills/<name>/SKILL.md`)
 
-### Command/workflow/prompt files
+One format, all three tools:
 
-| Aspect | Claude Code | Windsurf | Copilot |
+```markdown
+---
+name: db-migration
+description: Create and run a database migration for the API or connectors. Use when SQLAlchemy models have been added or changed and an Alembic migration is needed.
+---
+
+# Database Migration
+
+## Steps
+
+1. Determine which package the migration belongs to ...
+2. Generate the migration: `make db-migration m="..."`
+3. Review the generated file ...
+```
+
+Required frontmatter: `name` (max 64 chars, lowercase, hyphens) and `description` (what + when to use it).
+
+### Windsurf workflow wrapper (`.windsurf/workflows/<name>.md`)
+
+```yaml
+---
+description: Short description shown in the slash-command list
+---
+```
+
+Body is one short paragraph saying "invoke the `<name>` skill" — the real content lives in the skill.
+
+### Legacy formats
+
+| Format | Frontmatter | Extension | Notes |
 |---|---|---|---|
-| **Frontmatter** | None | `description` | `description` + `mode` |
-| **Extension** | `.md` | `.md` | `.prompt.md` |
-| **Title** | `# Title` at top | `# Title` after frontmatter | `# Title` after frontmatter |
-| **Steps** | Numbered Markdown list | Numbered Markdown list | Numbered Markdown list |
-| **Auto-run** | N/A | `// turbo` above step | N/A |
-| **Arguments** | `$ARGUMENTS` in body | N/A | N/A |
-
-### Frontmatter examples
-
-**Windsurf:**
-```yaml
----
-description: Short description shown in slash command list
----
-```
-
-**Copilot:**
-```yaml
----
-description: Short description shown when browsing prompts
-mode: agent
----
-```
-
-**Claude Code:** No frontmatter — filename becomes the command name.
+| `.claude/commands/<name>.md` | None | `.md` | `$ARGUMENTS` substitution; superseded by skills |
+| `.github/copilot/prompts/<name>.prompt.md` | `description`, `mode` | `.prompt.md` | `mode: agent`/`edit`/`ask`; superseded by skills |
+| `.windsurf/workflows/<name>.md` (full body) | `description` | `.md` | `// turbo` to auto-run a step; in 2026 used only as a thin wrapper |
 
 ---
 
 ## How to Keep Everything in Sync
 
-When you support multiple AI tools in the same project, the **content must stay identical** — only the format and location differ.
+### Recommended setup: don't sync — symlink + colocate
 
-### Sync matrix
+In FinAgentX nothing needs manual syncing because of three structural choices:
+
+1. **Project rules** — written once in `AGENTS.md`; `CLAUDE.md`, `.windsurfrules`, and `.github/copilot-instructions.md` are symlinks to it (see [§ AGENTS.md](#agentsmd--single-source-of-truth-symlink-pattern)).
+2. **Skills** — written once under `.agents/skills/<name>/SKILL.md`. Claude Code and Copilot both discover and expose these as `/skill-name` directly. No copies under `.claude/skills/`, `.github/skills/`, or `.windsurf/skills/`.
+3. **Windsurf slash-command wrappers** — each skill that should be invokable as `/name` in Windsurf gets a ~5-line `.windsurf/workflows/<name>.md` wrapper that delegates to the skill. The wrapper contains no real content, so there's nothing to keep in sync — only the skill itself changes.
+
+### Legacy sync matrix (only if you can't use `.agents/skills/` or symlinks)
 
 | When you change... | Also update... |
 |---|---|
-| `CLAUDE.md` | `.windsurfrules` + `.github/copilot-instructions.md` |
-| `.windsurfrules` | `CLAUDE.md` + `.github/copilot-instructions.md` |
-| `.github/copilot-instructions.md` | `CLAUDE.md` + `.windsurfrules` |
+| `CLAUDE.md` (real file) | `.windsurfrules` + `.github/copilot-instructions.md` |
+| `.windsurfrules` (real file) | `CLAUDE.md` + `.github/copilot-instructions.md` |
+| `.github/copilot-instructions.md` (real file) | `CLAUDE.md` + `.windsurfrules` |
 | `.claude/commands/<name>.md` | `.windsurf/workflows/<name>.md` + `.github/copilot/prompts/<name>.prompt.md` |
-| `.windsurf/workflows/<name>.md` | `.claude/commands/<name>.md` + `.github/copilot/prompts/<name>.prompt.md` |
-| `.github/copilot/prompts/<name>.prompt.md` | `.claude/commands/<name>.md` + `.windsurf/workflows/<name>.md` |
-| `.claude/skills/<name>/SKILL.md` | `.windsurf/skills/<name>/SKILL.md` + `.github/skills/<name>/SKILL.md` — **or** place a single copy under `.agents/skills/<name>/SKILL.md` (discovered by both Copilot and Windsurf) |
+| `.claude/skills/<name>/SKILL.md` | `.windsurf/skills/<name>/SKILL.md` + `.github/skills/<name>/SKILL.md` — **or** just move to `.agents/skills/<name>/SKILL.md` (discovered by all three) |
+
+For mixed-OS teams that can't use symlinks (Windows without Developer Mode), a pre-commit hook that copies `AGENTS.md` → the three tool-specific filenames is a reasonable fallback.
 
 ### What doesn't need syncing
 
 - **Subagents** (`.claude/agents/`) — Claude Code only
 - **Cascade Memories** — Windsurf only, automatic
-- **`// turbo` annotations** — Windsurf only, add to workflow files only
+- **`// turbo` annotations** — Windsurf workflows only
 
 ---
 
@@ -523,43 +567,70 @@ When you support multiple AI tools in the same project, the **content must stay 
 
 ## What I Used in FinAgentX
 
-In the FinAgentX project I developed, I set up all three major AI coding assistants with equivalent configurations:
+FinAgentX uses the **minimum-friction setup**: one `AGENTS.md` + one `.agents/skills/` tree + a few thin Windsurf wrappers. Nothing else is duplicated.
 
-### Project rules (identical content across all three)
+### 1. Project rules — one real file, three symlinks
 
-| Tool | File |
-|---|---|
-| Claude Code | `CLAUDE.md` |
-| Windsurf | `.windsurfrules` |
-| Copilot | `.github/copilot-instructions.md` |
+| Tool | File on disk | Resolves to |
+|---|---|---|
+| (open standard) | `AGENTS.md` | — (the real file) |
+| Claude Code | `CLAUDE.md` | → `AGENTS.md` (symlink) |
+| Windsurf | `.windsurfrules` | → `AGENTS.md` (symlink) |
+| Copilot | `.github/copilot-instructions.md` | → `../AGENTS.md` (symlink) |
 
-Content includes: FastAPI architecture, Ruff code style, Alembic migrations, pydantic-settings patterns, Docker/Make conventions, Keycloak OAuth2 auth, and anti-patterns.
+Content: FastAPI architecture, Ruff code style, Alembic migrations, pydantic-settings patterns, Docker/Make conventions, Keycloak OAuth2 auth, anti-patterns.
 
-### Custom commands (4 task playbooks, synced across tools)
+### 2. Skills — one tree, all three tools discover it
 
-| Task | Claude Code | Windsurf | Copilot |
+All skills live under `.agents/skills/<name>/SKILL.md`. The same `SKILL.md` is auto-discovered for context **and** (in Claude Code & Copilot) exposed as a `/skill-name` slash command directly.
+
+| Skill | `/skill-name` in Claude Code | `/skill-name` in Copilot | `/skill-name` in Windsurf |
 |---|---|---|---|
-| New API endpoint | `/project:new-api-endpoint` | `/new-api-endpoint` | `#new-api-endpoint` |
-| New connector | `/project:new-connector` | `/new-connector` | `#new-connector` |
-| Prepare a release | `/project:release` | `/release` | `#release` |
-| Database migration | `/project:db-migration` | `/db-migration` | `#db-migration` |
+| `.agents/skills/new-api-endpoint/SKILL.md` | direct | direct | via wrapper |
+| `.agents/skills/new-connector/SKILL.md`    | direct | direct | via wrapper |
+| `.agents/skills/release/SKILL.md`          | direct | direct | via wrapper |
+| `.agents/skills/db-migration/SKILL.md`     | direct | direct | via wrapper |
+
+### 3. Windsurf wrappers — one ~5-line file per skill
+
+Because Windsurf doesn't yet expose `.agents/skills/` directly as slash commands, FinAgentX includes a thin wrapper per skill:
+
+```
+.windsurf/workflows/
+  new-api-endpoint.md     # → invokes the new-api-endpoint skill
+  new-connector.md        # → invokes the new-connector skill
+  release.md              # → invokes the release skill
+  db-migration.md         # → invokes the db-migration skill
+```
+
+Each wrapper is frontmatter + one paragraph; the real content lives in the skill. See the [Custom Commands section](#2-custom-commands--workflows--prompts--mostly-legacy) for the exact format.
+
+### Directories *not* used in FinAgentX
+
+- `.claude/` — doesn't exist; Claude Code reads `CLAUDE.md` (symlink) + `.agents/skills/` directly
+- `.claude/commands/` — obsolete; Claude invokes skills as `/skill-name`
+- `.claude/skills/` — redundant; covered by `.agents/skills/`
+- `.github/copilot/prompts/` — obsolete; Copilot invokes skills as `/skill-name`
+- `.github/skills/` — redundant; covered by `.agents/skills/`
+- `.windsurf/skills/` — redundant; covered by `.agents/skills/`
 
 ### Documentation
 
 | Document | Purpose |
 |---|---|
 | `docs/ai-coding-assistants.md` | Overview of all three platforms with sync guide |
-| `docs/claude-code-guide.md` | Detailed Claude Code setup (project memory, commands, Skills) |
-| `docs/windsurf-guide.md` | Detailed Windsurf setup (rules, workflows, Cascade Memories) |
-| `docs/copilot-guide.md` | Detailed Copilot setup (instructions, prompts, VS Code settings) |
+| `docs/claude-code-guide.md` | Detailed Claude Code setup |
+| `docs/windsurf-guide.md` | Detailed Windsurf setup (including the workflow-wrapper pattern) |
+| `docs/copilot-guide.md` | Detailed Copilot setup |
 
 ### Key lessons learned
 
-1. **Keep content identical** — the rules and command steps are the same; only format/location differ
-2. **Skills are now cross-tool** — Claude Code, Copilot, and Windsurf all implement the same `SKILL.md` standard. Place shared skills under `.agents/skills/` for automatic pickup by Copilot and Windsurf.
-3. **Windsurf Memories ≠ Skills** — they solve different problems (persistence vs capability)
-4. **Copilot is the simplest** — no memory, no auto-run, just instructions + prompts
-5. **`// turbo`** is Windsurf-only — it lets specific workflow steps auto-execute without approval
+1. **Symlink `AGENTS.md` instead of maintaining three copies** — `CLAUDE.md`, `.windsurfrules`, and `.github/copilot-instructions.md` all point to a single real file. No pre-commit sync hook needed.
+2. **Put real skill content under `.agents/skills/`** — Claude Code, Copilot, and Windsurf all discover from this directory. Tool-specific skill dirs are redundant.
+3. **Claude Code & Copilot expose skills as `/skill-name` directly** — no `.claude/commands/` or `.github/copilot/prompts/` files needed.
+4. **Windsurf is the one exception** — it needs a tiny `.windsurf/workflows/<name>.md` wrapper per skill for explicit slash-command invocation. The wrapper has no real content, so it's not a sync burden.
+5. **Windsurf Memories ≠ Skills** — different purpose (persistence vs capability).
+6. **`// turbo`** is Windsurf-only — lets specific workflow steps auto-execute without approval.
 
 ---
 
@@ -573,13 +644,14 @@ Content includes: FastAPI architecture, Ruff code style, Alembic migrations, pyd
 4. **Reference specific files** — "Follow the pattern in `src/api/routes/documents.py`"
 5. **Update when conventions change** — stale rules are worse than no rules
 
-### Writing effective commands/workflows/prompts
+### Writing effective skills (and Windsurf wrappers)
 
 1. **Be specific about file paths** — "Create `src/api/routes/<name>.py`"
 2. **Include verification steps** — "Run `make lint` and `make test`"
 3. **Reference existing code** — "Follow the pattern in the existing route files"
-4. **Don't duplicate Makefile** — if a step is just a shell command, tell the AI to run the Make target
-5. **Keep steps numbered** — the AI follows them in order
+4. **Don't duplicate the Makefile** — if a step is just a shell command, tell the agent to run the Make target
+5. **Keep skill steps numbered** — the agent follows them in order
+6. **Keep Windsurf wrappers thin** — frontmatter + one line that delegates to the skill; never duplicate the skill body
 
 ### Choosing the right tool for the job
 
@@ -607,28 +679,30 @@ Content includes: FastAPI architecture, Ruff code style, Alembic migrations, pyd
 
 ```
 ╔══════════════════════════════════════════════════════════════════╗
-║                    QUICK REFERENCE                              ║
+║                    QUICK REFERENCE (2026 minimum-friction)     ║
 ╠══════════════════════════════════════════════════════════════════╣
 ║                                                                  ║
-║  CLAUDE CODE                                                     ║
-║  ├── CLAUDE.md              → project memory (always-on)         ║
-║  ├── .claude/commands/      → /project:name (task playbooks)     ║
-║  ├── .claude/skills/        → SKILL.md (capability bundles)      ║
-║  └── .claude/agents/        → subagents (delegated AI)           ║
+║  SINGLE SOURCE OF TRUTH                                          ║
+║  AGENTS.md                            ← real file               ║
+║  ├── CLAUDE.md                       → AGENTS.md     (symlink)   ║
+║  ├── .windsurfrules                  → AGENTS.md     (symlink)   ║
+║  └── .github/copilot-instructions.md → ../AGENTS.md  (symlink)   ║
 ║                                                                  ║
-║  WINDSURF CASCADE                                                ║
-║  ├── .windsurfrules         → rules (always-on)                  ║
-║  ├── .windsurf/workflows/   → /name (workflows)                  ║
-║  ├── .windsurf/skills/      → SKILL.md (Cascade Skills)          ║
-║  └── Cascade Memories       → automatic cross-session memory     ║
+║  SKILLS (one tree, all three tools)                              ║
+║  .agents/skills/<name>/SKILL.md  ← real content                  ║
+║    • Claude Code:  /skill-name  (direct)                         ║
+║    • Copilot:      /skill-name  (direct)                         ║
+║    • Windsurf:     /skill-name  (via thin wrapper below)         ║
 ║                                                                  ║
-║  GITHUB COPILOT                                                  ║
-║  ├── .github/copilot-instructions.md → custom instructions       ║
-║  ├── .github/copilot/prompts/       → #name (prompt files)       ║
-║  └── .github/skills/                → SKILL.md (Agent Skills)    ║
+║  WINDSURF SLASH-COMMAND WRAPPERS (~5 lines each)                 ║
+║  .windsurf/workflows/<name>.md   → invokes .agents/skills/<name> ║
 ║                                                                  ║
-║  CROSS-AGENT (Copilot + Windsurf)                                ║
-║  └── .agents/skills/        → SKILL.md (portable Agent Skills)   ║
+║  CLAUDE-CODE-ONLY EXTRAS                                         ║
+║  .claude/agents/<name>.md        ← subagents (delegated AI)      ║
+║  ~/.claude/CLAUDE.md             ← personal Claude rules         ║
+║                                                                  ║
+║  WINDSURF-ONLY EXTRA                                             ║
+║  Cascade Memories                ← automatic cross-session DB    ║
 ║                                                                  ║
 ╚══════════════════════════════════════════════════════════════════╝
 ```
