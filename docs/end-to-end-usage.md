@@ -2,6 +2,10 @@
 
 A quick walkthrough of the core FinAgentX loop: upload a document, wait for processing, search it, and query it with RAG.
 
+> **This is an example flow.** It manually uploads a single document via the API to demonstrate the FinAgentX RAG pipeline end-to-end. In practice, you would use the built-in **connectors** to automatically index large volumes of data from external sources.
+>
+> FinAgentX ships with connectors for **Google Drive** and **Google Calendar** that continuously sync and index all your Drive files and calendar events into the knowledge base — no manual uploads needed. See the **[Connectors README](../connectors/README.md)** for setup and usage.
+
 **Prerequisite:** FinAgentX is running locally (`make setup` or `make up`). See [Onboarding Guide](onboarding.md).
 
 > **Tip:** All the steps below use `curl` for clarity, but you can do the same thing in **Postman**. Import the ready-made collection from [`postman/`](../postman/) or generate one from `http://localhost:8000/openapi.json`.
