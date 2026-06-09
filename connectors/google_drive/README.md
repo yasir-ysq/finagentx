@@ -41,15 +41,8 @@ See the [Google OAuth Setup](../README.md#google-oauth-setup) section in the mai
 **Quick start:**
 
 ```bash
-# Navigate to connectors directory
-cd connectors
-
-# Dependencies are managed by uv (see pyproject.toml)
-# Google libraries are already declared in dependencies
-uv sync
-
-# Run OAuth setup locally (opens browser)
-make google-oauth-setup email=your-email@example.com
+# From repo root
+make connector-google-oauth-setup email=your-email@example.com
 ```
 
 This will:
@@ -63,10 +56,10 @@ This will:
 # From repo root
 docker compose --profile connector run --rm connector python -m connectors drive list-files --oauth --user-email your-email@example.com
 
-# From connectors/ directory
-make list-drive-files user-email=your-email@example.com
+# Optional (from connectors/ directory)
+make list-drive-files email=your-email@example.com
 
-# Sync files (from repo root)
+# Sync files (from repo root, preferred)
 make connector-sync-drive email=your-email@example.com
 
 # Sync specific folder
@@ -149,6 +142,13 @@ CONNECTOR_OAUTH2_CLIENT_SECRET=your_secret
 ```
 
 ## Makefile Commands
+
+From repo root (preferred):
+
+```bash
+# Sync all files (uses OAuth tokens from database)
+make connector-sync-drive email=your-email@example.com
+```
 
 From the `connectors/` directory:
 

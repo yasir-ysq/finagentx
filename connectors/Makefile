@@ -45,7 +45,7 @@ help:
 	@echo ""
 	@echo "Examples:"
 	@echo "  make build                                    # Build the connector image"
-	@echo "  make google-oauth-setup email=you@gmail.com  # Set up OAuth"
+	@echo "  make google-oauth-setup provider=google_drive email=you@gmail.com  # Set up OAuth"
 	@echo "  make db-migrate                               # Run migrations"
 	@echo "  make sync-drive email=you@gmail.com           # Sync Drive with OAuth"
 	@echo "  make sync-calendar email=you@gmail.com        # Sync Calendar with OAuth"
@@ -65,7 +65,7 @@ google-oauth-setup: sync
 	@echo "Setting up Google OAuth tokens in PostgreSQL..."
 	@if [ -z "$(email)" ]; then \
 		echo "Error: Please provide email parameter"; \
-		echo "Usage: make google-oauth-setup email=your@email.com [provider=google|google_drive|google_calendar]"; \
+		echo "Usage: make google-oauth-setup [provider=google|google_drive|google_calendar] email=your@email.com"; \
 		exit 1; \
 	fi
 	@echo "This will open a browser for Google sign-in."

@@ -73,11 +73,17 @@ echo "your-client-secret" > secrets/google_oauth_client_secret.txt
 
 ### Running with Docker
 
+Run connector tasks either from repo root or from `connectors/`:
+- Repo root: use root Makefile wrapper targets prefixed with `connector-`.
+- `connectors/`: use native targets from `connectors/Makefile`.
+
+Root `connector-*` targets map to corresponding targets in `connectors/Makefile`.
+
 ```bash
 # From repo root
 make connector-build      # Build connector image
-make connector-migrate    # Run database migrations
-make up-connector        # Start all services including connector
+make connector-db-migrate    # Run database migrations
+make connector-up        # Start all services including connector
 ```
 
 #### Verify Configuration
@@ -125,29 +131,28 @@ This displays a configuration summary table. **Check the following**:
 3. Choose **"Desktop app"** as application type
 4. Copy the **Client ID** and **Client Secret**
 5. Add to your configuration:
-   - Set `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID` in `.env`
+   - Set `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID` in `connectors/.env`
    - Set client secret in `secrets/google_oauth_client_secret.txt`
 
 ### Step 2: Run OAuth Flow Locally
 
 The OAuth flow must run on your local machine (not in Docker) because it needs to open a browser. **Tokens are stored directly in PostgreSQL.**
 
-```bash
-# Navigate to connectors directory
-cd connectors
+Run from the **repo root** using `connector-` prefixed targets, or `cd connectors` and run the same targets directly without the prefix:
 
+```bash
 # Ensure database is running
 docker compose up -d postgres
 
 # Run database migrations
-make db-migrate
+make connector-db-migrate
 
 # Run the OAuth setup script (syncs dependencies first, then opens browser)
-make google-oauth-setup email=your@email.com
+make connector-google-oauth-setup email=your@email.com
 
 # For specific providers
-make google-oauth-setup email=your@email.com provider=google_drive
-make google-oauth-setup email=your@email.com provider=google_calendar
+make connector-google-oauth-setup provider=google_drive email=your@email.com
+make connector-google-oauth-setup provider=google_calendar email=your@email.com
 ```
 
 This will:
@@ -189,7 +194,7 @@ For server-side applications, use a service account instead of OAuth:
 
 **"Invalid client secret"**
 - Make sure you created OAuth client credentials with "Desktop app" type
-- Verify `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID` is set in `.env`
+- Verify `CONNECTOR_GOOGLE_OAUTH_CLIENT_ID` is set in `connectors/.env`
 - Verify client secret is in `secrets/google_oauth_client_secret.txt`
 
 **"Tokens not found in database"**
@@ -280,23 +285,33 @@ else:
 
 #### 3. Content Indexing
 
-Send content to FinAgentX for FAISS indexing:
+`BaseConnector.index_content()` automatically selects the right indexing path based on content type:
+
+| Content type | API endpoint | Behaviour |
+|---|---|---|
+| `str` (text, events, notes) | `POST /api/v1/documents/ingest` (JSON) | No file written to disk. Upserts by stable `source_id`. |
+| `bytes` (Drive files, PDFs) | `POST /api/v1/documents/` (multipart) | Saved to file storage, then embedded. |
 
 ```python
 metadata = {
-    "source": "myservice",
-    "item_id": item_id,
+    "source": "myservice",      # used to build source_id
+    "event_id": item_id,        # or "file_id" — used to build source_id
     "title": item_title,
     "url": item_url,
     # ... other metadata
 }
 
-# Index text content
+# Text/structured content (calendar events, emails, notes)
+# → routes to POST /api/v1/documents/ingest
+# → source_id = "myservice:<event_id>"  (stable, upsert-safe)
 self.index_content(text_content, metadata)
 
-# Or index binary content
+# Binary content (Drive files)
+# → routes to POST /api/v1/documents/ (file upload)
 self.index_content(file_bytes, metadata)
 ```
+
+The `source_id` is derived from `metadata["source"]` + `metadata["event_id"]` (or `file_id`, or `title` as fallback). Re-syncing the same event is safe — existing vectors and chunks are replaced automatically.
 
 ### Standard Connector Pattern
 
@@ -542,7 +557,7 @@ The connector runs as a separate Docker service with the `--profile connector` f
 ```bash
 make connector-build      # Build connector image
 make connector-migrate    # Run database migrations
-make up-connector        # Start all services + connector
+make connector-up        # Start all services + connector
 
 # Run connector commands
 docker compose --profile connector run --rm connector <command>

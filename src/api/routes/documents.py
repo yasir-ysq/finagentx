@@ -1,6 +1,7 @@
 import os
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
@@ -14,6 +15,7 @@ from logging_config import get_logger
 from storage import get_storage
 from workers.tasks import (
     delete_by_filename,
+    ingest_raw_content,
     process_file_for_embedding,
     replace_document,
 )
@@ -31,6 +33,72 @@ class SearchRequest(BaseModel):
         ge=0.0,
         le=1.0,
         description="Minimum cosine similarity (0-1). Higher = more strict filtering",
+    )
+
+
+class IngestRequest(BaseModel):
+    content: str
+    source_id: str = Field(
+        description="Stable unique ID, e.g. 'google_calendar:event_abc123'"
+    )
+    title: str = Field(
+        default="", description="Human-readable title (stored in metadata)"
+    )
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/ingest", status_code=202)
+async def ingest_content(request: IngestRequest):
+    db = SessionLocal()
+    try:
+        existing = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == request.source_id)
+            .first()
+        )
+        if existing:
+            existing.status = DocumentStatus.PROCESSING
+            existing.last_error = None
+            existing.updated_at = datetime.now(UTC)
+        else:
+            doc_meta = DocumentMetadata(
+                filename=request.source_id,
+                file_path=f"connector://{request.source_id}",
+                file_type="connector",
+                status=DocumentStatus.PROCESSING,
+            )
+            db.add(doc_meta)
+        db.commit()
+    finally:
+        db.close()
+
+    task = ingest_raw_content.delay(
+        request.content, request.source_id, request.metadata
+    )
+
+    db = SessionLocal()
+    try:
+        doc = (
+            db.query(DocumentMetadata)
+            .filter(DocumentMetadata.filename == request.source_id)
+            .first()
+        )
+        if doc:
+            doc.celery_task_id = task.id
+            doc.updated_at = datetime.now(UTC)
+            db.commit()
+    finally:
+        db.close()
+
+    return JSONResponse(
+        status_code=202,
+        content={
+            "source_id": request.source_id,
+            "task_id": task.id,
+            "status": DocumentStatus.PROCESSING,
+            "status_url": f"/api/v1/documents/{request.source_id}/status",
+            "message": "Content accepted and queued for processing",
+        },
     )
 
 

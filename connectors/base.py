@@ -181,6 +181,12 @@ class BaseConnector(ABC):
     def index_content(self, content: str | bytes, metadata: dict[str, Any]) -> None:
         """Index content to FinAgentX.
 
+        Text content (str) is sent to POST /api/v1/documents/ingest as JSON — no
+        file is written to disk and updates are upserted by source_id.
+
+        Binary content (bytes) is sent to POST /api/v1/documents/ as a multipart
+        file upload (used for Drive files that have a real filename and extension).
+
         Raises
         ------
         RuntimeError
@@ -192,16 +198,42 @@ class BaseConnector(ABC):
         if not self.config.index_endpoint:
             raise RuntimeError("No index endpoint configured (CONNECTOR_INDEX_ENDPOINT)")
 
-        # Prepare the payload
-        files = {}
-        data = {"metadata": json.dumps(metadata)}
-
-        filename = metadata.get("title", "content")
-
-        if isinstance(content, bytes):
-            files["file"] = (filename, content, "application/octet-stream")
+        if isinstance(content, str):
+            self._index_text_content(content, metadata)
         else:
-            files["file"] = (filename, content.encode("utf-8"), "text/plain")
+            self._index_file_content(content, metadata)
+
+    def _index_text_content(self, content: str, metadata: dict[str, Any]) -> None:
+        """Send plain-text content to the structured ingest endpoint (no file I/O)."""
+        source = metadata.get("source", "connector")
+        item_id = metadata.get("event_id") or metadata.get("file_id") or metadata.get("title", "unknown")
+        source_id = f"{source}:{item_id}"
+
+        payload = {
+            "content": content,
+            "source_id": source_id,
+            "title": metadata.get("title", source_id),
+            "metadata": metadata,
+        }
+
+        response = self.http_client.post(
+            f"{self.config.index_endpoint}/api/v1/documents/ingest",
+            json=payload,
+        )
+
+        if response.status_code in (200, 202):
+            logger.info("Successfully indexed content: %s", metadata.get("title", "unknown"))
+        else:
+            raise RuntimeError(
+                f"Failed to index content '{metadata.get('title', 'unknown')}': "
+                f"HTTP {response.status_code} – {response.text}"
+            )
+
+    def _index_file_content(self, content: bytes, metadata: dict[str, Any]) -> None:
+        """Upload binary content as a multipart file (used for Drive files)."""
+        filename = metadata.get("title", "content")
+        files = {"file": (filename, content, "application/octet-stream")}
+        data = {"metadata": json.dumps(metadata)}
 
         response = self.http_client.post(
             f"{self.config.index_endpoint}/api/v1/documents/",
@@ -210,7 +242,7 @@ class BaseConnector(ABC):
         )
 
         if response.status_code in (200, 202):
-            logger.info(f"Successfully indexed content: {metadata.get('title', 'unknown')}")
+            logger.info("Successfully indexed content: %s", metadata.get("title", "unknown"))
         else:
             raise RuntimeError(
                 f"Failed to index content '{metadata.get('title', 'unknown')}': "

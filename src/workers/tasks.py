@@ -345,6 +345,90 @@ def delete_by_filename(self, filename: str) -> dict:
         self.retry(exc=exc)
 
 
+def ingest_raw_content_impl(content: str, source_id: str, extra_metadata: dict) -> dict:
+    """Process raw text content directly, without reading from a file."""
+    if not content.strip():
+        return {
+            "status": "skipped",
+            "source_id": source_id,
+            "reason": "No text extracted",
+        }
+
+    # Upsert: clear stale vectors and chunks so re-syncing an event is safe
+    delete_documents_from_faiss(source_id)
+    delete_chunks_from_db(source_id)
+
+    doc = Document(
+        page_content=content,
+        metadata={"source": source_id, "filename": source_id, **extra_metadata},
+    )
+
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
+    split_docs = text_splitter.split_documents([doc])
+
+    doc_id = save_document_chunks(f"connector://{source_id}", source_id, split_docs)
+    for idx, chunk_doc in enumerate(split_docs):
+        chunk_doc.metadata["document_id"] = doc_id
+        chunk_doc.metadata["chunk_index"] = idx
+
+    embeddings = get_embeddings()
+
+    if INDEX_PATH.exists() and any(INDEX_PATH.iterdir()):
+        vector_store = FAISS.load_local(
+            str(INDEX_PATH), embeddings, allow_dangerous_deserialization=True
+        )
+        vector_store.add_documents(split_docs)
+    else:
+        vector_store = FAISS.from_documents(split_docs, embeddings)
+
+    INDEX_PATH.mkdir(parents=True, exist_ok=True)
+    vector_store.save_local(str(INDEX_PATH))
+
+    return {
+        "status": "success",
+        "source_id": source_id,
+        "chunks_added": len(split_docs),
+        "document_id": doc_id,
+    }
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=60)
+def ingest_raw_content(
+    self, content: str, source_id: str, extra_metadata: dict
+) -> dict:
+    """
+    Ingest raw text content (e.g. calendar events) directly into FAISS without file I/O.
+
+    Args:
+        content: Plain-text content to embed
+        source_id: Stable unique identifier (e.g. 'google_calendar:event_abc123')
+        extra_metadata: Additional metadata to store alongside the chunks
+
+    Returns:
+        dict with processing results
+    """
+    try:
+        update_document_status(source_id, DocumentStatus.PROCESSING)
+        result = ingest_raw_content_impl(content, source_id, extra_metadata)
+        update_document_status(
+            source_id, DocumentStatus.READY, chunk_count=result.get("chunks_added", 0)
+        )
+        return result
+    except Exception as exc:
+        logger.exception(
+            "ingest_raw_content_task_error: %s (retry %d)", exc, self.request.retries
+        )
+        if self.request.retries >= self.max_retries:
+            update_document_status(
+                source_id, DocumentStatus.FAILED, last_error=str(exc)
+            )
+        else:
+            update_document_status(
+                source_id, DocumentStatus.PROCESSING, last_error=str(exc)
+            )
+        self.retry(exc=exc)
+
+
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 def replace_document(self, file_path: str, filename: str) -> dict:
     try:

@@ -232,7 +232,7 @@ cp connectors/.env.example connectors/.env
 # Edit connectors/.env with your settings
 
 # Start connector service
-make up-connector
+make connector-up
 
 # Sync data (runs inside container, uses OAuth tokens from database)
 make -C connectors sync-drive

@@ -131,7 +131,7 @@ def main():
             print("\nTo configure Google OAuth credentials:")
             print("  1. Go to https://console.cloud.google.com/apis/credentials")
             print("  2. Create OAuth 2.0 Client ID (Desktop app)")
-            print("  3. Set CONNECTOR_GOOGLE_OAUTH_CLIENT_ID in .env")
+            print("  3. Set CONNECTOR_GOOGLE_OAUTH_CLIENT_ID in connectors/.env")
             print("  4. Set client secret in secrets/google_oauth_client_secret.txt")
             print("\nAlternatively, you can use --client-secret-file with a downloaded JSON file")
             return 1

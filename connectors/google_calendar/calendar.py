@@ -278,6 +278,7 @@ class GoogleCalendarConnector(BaseConnector):
 
         # Index the content
         self.index_content(event_text, metadata)
+        self.manifest.update_content_hash(content_id, event_text, metadata)
         logger.info(f"Indexed event: {summary}")
 
     def _format_event_text(self, event: dict[str, Any]) -> str:

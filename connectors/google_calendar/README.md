@@ -43,11 +43,8 @@ See the [Google OAuth Setup](../README.md#google-oauth-setup) section in the mai
 **Quick start:**
 
 ```bash
-# Navigate to connectors directory
-cd connectors
-
-# Run OAuth setup locally (opens browser)
-make google-oauth-setup email=your-email@example.com
+# From repo root
+make connector-google-oauth-setup email=your-email@example.com
 ```
 
 This will:
@@ -61,10 +58,10 @@ This will:
 # From repo root
 docker compose --profile connector run --rm connector python -m connectors calendar list-calendars --oauth --user-email your-email@example.com
 
-# From connectors/ directory
-make list-calendars user-email=your-email@example.com
+# Optional (from connectors/ directory)
+make list-calendars email=your-email@example.com
 
-# Sync events from primary calendar
+# Sync events from primary calendar (from repo root, preferred)
 make connector-sync-calendar email=your-email@example.com
 
 # Sync events from specific calendar
@@ -150,6 +147,13 @@ CONNECTOR_OAUTH2_CLIENT_SECRET=your_secret
 
 ## Makefile Commands
 
+From repo root (preferred):
+
+```bash
+# Sync calendar events (uses OAuth tokens from database)
+make connector-sync-calendar email=your-email@example.com
+```
+
 From the `connectors/` directory:
 
 ```bash
@@ -220,11 +224,39 @@ Visibility: default
 
 ## Sync Window
 
-By default, the connector syncs:
-- **Past events**: 30 days before current date
-- **Future events**: 30 days after current date
+The connector uses a **rolling time window** relative to the moment the sync runs.
 
-On first sync, it retrieves events from the last 30 days. On subsequent syncs, it uses the last sync timestamp to only fetch new/updated events.
+### First sync
+On the very first run (no prior sync state stored), the window is:
+- **Start (`timeMin`)**: 30 days before the current date/time
+- **End (`timeMax`)**: 30 days after the current date/time
+
+For example, if you run `make connector-sync-calendar` on June 9 2026, events from **May 10 2026** through **July 9 2026** will be fetched.
+
+> **Note:** Events outside this 30-day past window will **not** be retrieved on the first sync.
+>
+> **To backfill older events**, manually set `last_sync` to your desired start date in the database, then re-run the sync. Because `last_sync` is set, the connector will use it as `timeMin` instead of the 30-day default:
+>
+> ```sql
+> -- Replace '2026-01-01T00:00:00' with your desired start date
+> INSERT INTO connectors.connector_state (connector_name, key, value, updated_at)
+> VALUES ('GoogleCalendarConnector', 'last_sync', '2026-01-01T00:00:00', NOW())
+> ON CONFLICT (connector_name, key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();
+> ```
+>
+> To reset back to the 30-day default (e.g. start fresh), delete the row instead:
+>
+> ```sql
+> DELETE FROM connectors.connector_state
+> WHERE connector_name = 'GoogleCalendarConnector' AND key = 'last_sync';
+> ```
+
+### Subsequent syncs
+After the first sync, the connector stores the timestamp of the last successful sync in `ConnectorState`. On the next run:
+- **Start (`timeMin`)**: the stored `last_sync` timestamp (incremental — only new/updated events are fetched)
+- **End (`timeMax`)**: 30 days after the current date/time
+
+This means subsequent syncs are incremental and will not re-process already-seen events.
 
 ## Troubleshooting
 

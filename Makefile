@@ -1,10 +1,10 @@
 .PHONY: help init-secrets env \
-       build up up-flower up-connector down logs ps clean shell restart \
+	build up up-flower connector-up down logs ps clean shell restart \
        db-bootstrap db-migrate db-migration db-downgrade db-history db-current db-check db-stamp \
        start-api status \
        inspect-index token pull-ollama-llama3 \
        lint format check \
-       connector-build connector-db-migrate connector-sync-drive connector-sync-calendar
+	connector-build connector-db-migrate connector-google-oauth-setup connector-sync-drive connector-sync-calendar
 
 # ── Docker Compose shorthand helper ─────────────────────────────
 SHELL := /bin/bash
@@ -23,7 +23,7 @@ help:
 	@echo "  up             Build and start services (without migrations)"
 	@echo "  start-api      Start API service with migrations (after db setup)"
 	@echo "  up-flower      Start all services with migrations (production-like)"
-	@echo "  up-connector   Start all services + Connector with migrations"
+	@echo "  connector-up   Start all services + Connector with migrations"
 	@echo "  down           Stop and remove all containers"
 	@echo "  restart        Rebuild and restart all services"
 	@echo "  logs           Tail logs (pass s=<service> for one service)"
@@ -57,6 +57,7 @@ help:
 	@echo "Connectors (see connectors/Makefile for more)"
 	@echo "  connector-build   Build connector Docker image"
 	@echo "  connector-db-migrate Run connector database migrations"
+	@echo "  connector-google-oauth-setup Setup Google OAuth tokens (pass email=you@example.com)"
 	@echo "  connector-sync-drive Sync Google Drive (pass email=you@example.com)"
 	@echo "  connector-sync-calendar Sync Google Calendar (pass email=you@example.com)"
 	@echo ""
@@ -105,7 +106,7 @@ start-api:
 up-flower: env init-secrets
 	RUN_MIGRATIONS=true $(DC) --profile flower up -d --build
 
-up-connector: env init-secrets
+connector-up: env init-secrets
 	RUN_MIGRATIONS=true $(DC) --profile connector up -d --build
 
 down:
@@ -201,6 +202,9 @@ connector-build:
 
 connector-db-migrate:
 	$(MAKE) -C connectors db-migrate
+
+connector-google-oauth-setup:
+	$(MAKE) -C connectors google-oauth-setup email="$(email)" provider="$(provider)"
 
 connector-sync-drive:
 	$(MAKE) -C connectors sync-drive email="$(email)"
